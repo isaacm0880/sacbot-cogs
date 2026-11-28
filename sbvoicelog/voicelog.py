@@ -69,7 +69,7 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
                     rooms.append(category.id)
                 else:
                     rooms.remove(category.id)
-            await ctx.send(f"Temporary room naming for {discord.utils.escape_markdown(category.name)}: {enabled}", allowed_mentions=discord.AllowedMentions.none())
+            await ctx.send(f"{'Set' if enabled else 'Unset'} <{category.id}> as an Autoroom.", allowed_mentions=discord.AllowedMentions.none())
             return
         async with self.config.guild(ctx.guild).temporary_categories() as categories:
             if category.id in categories:
@@ -78,7 +78,7 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
             else:
                 categories.append(category.id)
                 enabled = True
-        await ctx.send(f"Temporary room naming for {discord.utils.escape_markdown(category.name)}: {enabled}", allowed_mentions=discord.AllowedMentions.none())
+        await ctx.send(f"{'Set' if enabled else 'Unset'} <{category.id}> as an Autoroom.", allowed_mentions=discord.AllowedMentions.none())
 
     @voicelog.command(name="settings")
     async def settings(self, ctx):
@@ -102,11 +102,23 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
         data = await self.config.guild(member.guild).all()
         if not data["enabled"] or (member.bot and not data["include_bots"]):
             return
+        sources = data["temporary_rooms"]
+        categories = data["temporary_categories"]
+        created_room = (
+            before.channel is not None and before.channel.id in sources
+            and isinstance(after.channel, discord.VoiceChannel)
+            and after.channel.id not in sources
+        )
         for channel, channel_name, category_id, event, enabled in (
             (before.channel, previous_name, previous_category, "left", data["leaves"]),
             (after.channel, next_name, next_category, "joined", data["joins"]),
         ):
             if not enabled or not isinstance(channel, discord.VoiceChannel):
+                continue
+            # Join-to-create channels are triggers, not actual rooms.
+            if channel.id in sources:
+                continue
+            if event == "left" and (category_id in categories or created_room):
                 continue
             if channel.id in data["excluded"]:
                 continue
@@ -118,9 +130,10 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
                 continue
             name = discord.utils.escape_markdown(member.display_name)
             destination = (f"**{discord.utils.escape_markdown(channel_name)}**" if category_id in data["temporary_categories"] or channel.id in data["temporary_rooms"] else channel.mention)
+            message = (f"**{name}** Created an **AutoRoom**." if created_room and event == "joined" else f"**{name}** {event} {destination}.")
             try:
                 await channel.send(
-                    f"**{name}** {event} {destination}.",
+                    message,
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
             except discord.HTTPException:
