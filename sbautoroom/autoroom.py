@@ -84,8 +84,8 @@ class AutoRoom(DashboardIntegration, commands.Cog, name="sb-autoroom"):
             source = after.channel
             if source and str(source.id) in sources and member.voice and member.voice.channel == source:
                 settings = sources[str(source.id)]
-                category = guild.get_channel(settings["category"])
-                if not isinstance(category, discord.CategoryChannel):
+                category = guild.get_channel(settings["category"]) if settings["category"] is not None else None
+                if settings["category"] is not None and not isinstance(category, discord.CategoryChannel):
                     return
                 name = settings["name"].replace("{user}", member.display_name)[:100]
                 room = None
