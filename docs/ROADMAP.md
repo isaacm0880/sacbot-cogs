@@ -3,6 +3,7 @@
 All five cogs must be independently installable through Red Downloader, use guild-scoped Red Config, and expose authenticated Red-Web-Dashboard third-party pages before stable release.
 
 ## EmbedBuilder
+- Optional native embed timestamp: disabled, time of posting, or custom date/time with explicit timezone. Preserve existing timestamps on edit unless changed. Include a Discord inline timestamp generator with all seven display formats and live preview.
 - Visual editor for text, embeds, buttons and select menus; live preview, drafts, templates and JSON import/export.
 - Post to selected channel, edit in place, delete with confirmation, duplicate, import bot-authored messages by link, open in Discord.
 - Persist message IDs and interaction definitions; validate role hierarchy, channel permissions, component limits and mention policy. Components V2 only after compatibility verification.
