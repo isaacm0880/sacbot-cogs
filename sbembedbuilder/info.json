@@ -1,0 +1,12 @@
+{
+  "author": [
+    "isaacm0880"
+  ],
+  "name": "sb-embedbuilder",
+  "short": "Build and manage Discord embeds.",
+  "description": "Initial dashboard embed builder preview.",
+  "requirements": [],
+  "type": "COG",
+  "min_bot_version": "3.5.24",
+  "end_user_data_statement": "Does not persist user data in this preview."
+}
