@@ -21,10 +21,11 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
     async def dashboard_builder(self, user_id, guild_id, **kwargs):
         import wtforms
         user, guild = kwargs["user"], kwargs["guild"]
-        if not isinstance(user, discord.Member) or not user.guild_permissions.manage_guild:
+        if not (await self.bot.is_owner(user) or (isinstance(user, discord.Member) and user.guild_permissions.manage_guild)):
             return {"status": 1, "error_code": 403, "message": "Manage Server permission required."}
-        channels = [c for c in guild.text_channels if guild.me and
-                    c.permissions_for(user).view_channel and c.permissions_for(user).send_messages and
+        member = guild.get_member(user.id)
+        channels = [c for c in guild.text_channels if guild.me and member is not None and
+                    c.permissions_for(member).view_channel and c.permissions_for(member).send_messages and
                     c.permissions_for(guild.me).view_channel and c.permissions_for(guild.me).send_messages and
                     c.permissions_for(guild.me).embed_links]
         class BuilderForm(kwargs["Form"]):
