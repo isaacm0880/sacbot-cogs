@@ -85,6 +85,10 @@
 #sb-editor .sb-embed{max-width:520px}
 #sb-editor .sb-heading{padding:0 4px}
 @media(max-width:850px){ #sb-editor .sb-columns{grid-template-columns:1fr}#sb-editor .sb-preview-wrap{position:static}}
+#sb-editor .sb-time-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#sb-editor .sb-time-tools select,#sb-editor .sb-time-tools input{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+#sb-editor .sb-ts-preview{background:#313338;border-radius:6px;padding:12px;margin-top:10px;color:#dbdee1}
+#sb-editor .sb-ts-preview span{background:#41434a;padding:2px 5px;border-radius:3px}
 </style>
 
 <div id="sb-editor">
@@ -128,14 +132,14 @@
       <section class="sb-time-helper">
         <strong>Discord timestamp generator</strong>
         <div class="sb-time-tools">
-          <select id="sb-ts-format" aria-label="Timestamp format">
+          <label for="sb-ts-date">Date and time (local timezone)</label><input id="sb-ts-date" type="datetime-local"><small id="sb-ts-zone"></small><button type="button" class="sb-small-btn" id="sb-ts-now">Use current time</button><label for="sb-ts-format">Display format</label><select id="sb-ts-format" aria-label="Timestamp format">
             <option value="f">Short date and time</option><option value="F">Long date and time</option>
             <option value="t">Short time</option><option value="T">Long time</option>
             <option value="d">Short date</option><option value="D">Long date</option><option value="R">Relative time</option>
           </select>
           <button type="button" class="sb-small-btn" id="sb-ts-copy">Copy Discord timestamp</button>
         </div>
-        <div class="sb-time-output" id="sb-ts-result"></div>
+        <div class="sb-time-output" id="sb-ts-result"></div><div class="sb-ts-preview">Preview: <span id="sb-ts-preview"></span></div>
         <p class="sb-note">Paste the copied code into an embed title, description or field. This is separate from the native embed timestamp.</p>
       </section>
     </aside>
@@ -312,12 +316,44 @@
     }
     updateTimestampGenerator();
   }
-  function updateTimestampGenerator() {
-    var stamp = value("timestamp");
-    var d = stamp === "custom" ? new Date(value("custom_timestamp")) : new Date();
-    var formatted = !isNaN(d.valueOf()) ? "<t:" + Math.floor(d.getTime() / 1000) + ":" + by("sb-ts-format").value + ">" : "Invalid custom timestamp";
-    put("sb-ts-result", formatted);
+  function setTimestampNow() {
+    var now = new Date();
+    var local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    by("sb-ts-date").value = local.toISOString().slice(0,16);
+    updateTimestampGenerator();
   }
+  function updateTimestampGenerator() {
+    var d = new Date(by("sb-ts-date").value);
+    var format = by("sb-ts-format").value;
+    if (isNaN(d.valueOf())) {
+      put("sb-ts-result", "Select a valid date and time");
+      put("sb-ts-preview", "No date selected");
+      return;
+    }
+    put("sb-ts-result", "<t:" + Math.floor(d.getTime()/1000) + ":" + format + ">");
+    var options = {
+      t:{hour:"numeric",minute:"2-digit"},
+      T:{hour:"numeric",minute:"2-digit",second:"2-digit"},
+      d:{year:"numeric",month:"2-digit",day:"2-digit"},
+      D:{year:"numeric",month:"long",day:"numeric"},
+      f:{year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"},
+      F:{weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"}
+    };
+    var preview;
+    if (format === "R") {
+      var seconds = (d.getTime()-Date.now())/1000;
+      var units = [["year",31536000],["month",2592000],["day",86400],["hour",3600],["minute",60],["second",1]];
+      var unit = units.find(function(u){return Math.abs(seconds)>=u[1];}) || units[5];
+      preview = new Intl.RelativeTimeFormat(undefined,{numeric:"auto"}).format(Math.round(seconds/unit[1]),unit[0]);
+    } else {
+      preview = new Intl.DateTimeFormat(undefined,options[format]).format(d);
+    }
+    put("sb-ts-preview",preview);
+    put("sb-ts-zone",Intl.DateTimeFormat().resolvedOptions().timeZone + " · " + d.toTimeString().slice(9));
+  }
+  by("sb-ts-date").addEventListener("input",updateTimestampGenerator);
+  by("sb-ts-now").addEventListener("click",setTimestampNow);
+  setTimestampNow();
   by("sb-ts-format").addEventListener("change", updateTimestampGenerator);
   by("sb-ts-copy").addEventListener("click", async function () {
     var token = by("sb-ts-result").textContent;
