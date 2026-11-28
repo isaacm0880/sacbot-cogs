@@ -26,7 +26,7 @@ class DashboardIntegration:
 
         config = self.config.guild(guild)
         current = await config.all()
-        voice_choices = [(str(c.id), c.name + " (" + str(c.id) + ")") for c in guild.voice_channels if str(c.id) not in current["rooms"]]
+        voice_choices = [(str(c.id), (c.category.name + " / " if c.category else "") + c.name) for c in guild.voice_channels if str(c.id) not in current["rooms"]]
         category_choices = [(str(c.id), c.name) for c in guild.categories]
 
         class SettingsForm(kwargs["Form"]):
@@ -35,7 +35,7 @@ class DashboardIntegration:
 
             action = wtforms.SelectField("Action", choices=[("save", "Add or update source"), ("remove", "Remove source")])
             source = wtforms.SelectField("Creation channel", choices=voice_choices, validators=[wtforms.validators.InputRequired()])
-            category = wtforms.SelectField("Destination category", choices=[("", "Select category")] + category_choices)
+            category = wtforms.SelectField("Destination category", choices=[("0", "No category")] + category_choices)
             template = wtforms.StringField("Room name template", default="{user}'s Room", validators=[wtforms.validators.Length(max=100)])
             submit = wtforms.SubmitField("Apply changes")
 
@@ -50,14 +50,16 @@ class DashboardIntegration:
                     if form.action.data == "remove":
                         sources.pop(str(source.id), None)
                     else:
-                        category = guild.get_channel(int(form.category.data)) if form.category.data else None
+                        category = guild.get_channel(int(form.category.data)) if form.category.data != "0" else None
                         template = (form.template.data or "").strip()
-                        if not isinstance(category, discord.CategoryChannel) or not template:
+                        if (form.category.data != "0" and not isinstance(category, discord.CategoryChannel)) or not template:
                             return {"status": 1, "message": "Select a destination category and enter a room name template."}
-                        sources[str(source.id)] = {"category": category.id, "name": template}
+                        sources[str(source.id)] = {"category": category.id if category else None, "name": template}
             return {"status": 0, "notifications": [{"message": "AutoRoom settings saved.", "category": "success"}], "redirect_url": kwargs["request_url"]}
 
         def channel_name(channel_id):
+            if channel_id is None:
+                return "No category"
             channel = guild.get_channel(int(channel_id))
             return channel.name if channel else "Missing channel (" + str(channel_id) + ")"
 
@@ -73,11 +75,11 @@ class DashboardIntegration:
 <h3>AutoRoom settings</h3>
 <p>Configure join-to-create voice channels. Use <code>{user}</code> for the creator's display name. To edit a source, select it and enter its updated settings.</p>
 {{ form|safe }}
-<h4>Configured sources</h4>
+<h4 class="mt-4">Configured sources</h4>
 <table class="table"><thead><tr><th>Source</th><th>Destination</th><th>Room name</th></tr></thead><tbody>
 {% for source in sources %}<tr><td>{{ source.source|e }}</td><td>{{ source.category|e }}</td><td>{{ source.template|e }}</td></tr>{% else %}<tr><td colspan="3">No sources configured.</td></tr>{% endfor %}
 </tbody></table>
-<h4>Active AutoRooms</h4>
+<h4 class="mt-4">Active AutoRooms</h4>
 <table class="table"><thead><tr><th>Room</th><th>Owner</th><th>Members</th></tr></thead><tbody>
 {% for room in rooms %}<tr><td>{{ room.name|e }}</td><td>{{ room.owner|e }}</td><td>{{ room.members }}</td></tr>{% else %}<tr><td colspan="3">No active rooms.</td></tr>{% endfor %}
 </tbody></table>
