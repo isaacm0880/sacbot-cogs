@@ -1,13 +1,15 @@
 """Initial voice activity logging implementation."""
 import logging
 
+from .dashboard_integration import DashboardIntegration
+
 import discord
 from redbot.core import Config, commands
 
 log = logging.getLogger("red.sacbot.voicelog")
 
 
-class VoiceLog(commands.Cog):
+class VoiceLog(DashboardIntegration, commands.Cog):
     """Log voice activity in the voice channel's own text chat."""
 
     def __init__(self, bot):
