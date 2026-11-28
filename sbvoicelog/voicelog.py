@@ -126,14 +126,15 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
             if me is None:
                 continue
             perms = channel.permissions_for(me)
-            if not (perms.view_channel and perms.send_messages):
+            if not (perms.view_channel and perms.send_messages and perms.embed_links):
                 continue
             name = discord.utils.escape_markdown(member.display_name)
             destination = (f"**{discord.utils.escape_markdown(channel_name)}**" if category_id in data["temporary_categories"] or channel.id in data["temporary_rooms"] else channel.mention)
             message = (f"**{name}** Created an **AutoRoom**." if created_room and event == "joined" else f"**{name}** {event} {destination}.")
+            embed = discord.Embed(description=message, colour=discord.Colour.green() if event == "joined" else discord.Colour.red(), timestamp=discord.utils.utcnow())
             try:
                 await channel.send(
-                    message,
+                    embed=embed,
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
             except discord.HTTPException:
@@ -143,6 +144,6 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
                 perms = source.permissions_for(me)
                 if source.id not in data["excluded"] and perms.view_channel and perms.send_messages:
                     try:
-                        await source.send(message, allowed_mentions=discord.AllowedMentions.none())
+                        await source.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
                     except discord.HTTPException:
                         log.warning("AutoRoom source log delivery failed for %s", source.id, exc_info=True)
