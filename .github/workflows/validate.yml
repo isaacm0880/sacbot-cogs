@@ -34,3 +34,15 @@ jobs:
           Path("/tmp/sb-embed-editor.js").write_text(script, encoding="utf-8")
           PY
           node --check /tmp/sb-embed-editor.js
+
+      - name: Test dashboard Jinja template rendering
+        run: |
+          python -m pip install Jinja2
+          python - <<'PY'
+          from pathlib import Path
+          from jinja2 import Environment, StrictUndefined
+          source = Path("sbembedbuilder/editor.html").read_text(encoding="utf-8")
+          rendered = Environment(undefined=StrictUndefined, autoescape=True).from_string(source).render(form='<form id="test"></form>')
+          assert '<form id="test"></form>' in rendered
+          assert '<script>' in rendered
+          PY
