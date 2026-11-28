@@ -138,3 +138,11 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
                 )
             except discord.HTTPException:
                 log.warning("Voice log delivery failed for channel %s", channel.id, exc_info=True)
+            if created_room and event == "joined":
+                source = before.channel
+                perms = source.permissions_for(me)
+                if source.id not in data["excluded"] and perms.view_channel and perms.send_messages:
+                    try:
+                        await source.send(message, allowed_mentions=discord.AllowedMentions.none())
+                    except discord.HTTPException:
+                        log.warning("AutoRoom source log delivery failed for %s", source.id, exc_info=True)
