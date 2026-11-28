@@ -15,7 +15,7 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
     def __init__(self, bot):
         self.bot = bot
         self.config = Config.get_conf(self, identifier=824196031705, force_registration=True)
-        self.config.register_guild(enabled=False, include_bots=False, excluded=[], joins=True, leaves=True)
+        self.config.register_guild(enabled=False, include_bots=False, excluded=[], joins=True, leaves=True, temporary_categories=[])
 
     @commands.group(name="sb-voicelog")
     @commands.guild_only()
@@ -55,6 +55,18 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
         await group.leaves.set(leaves)
         await ctx.send(f"Joins: {joins}; leaves: {leaves}.")
 
+    @voicelog.command(name="temporarycategory")
+    async def temporarycategory(self, ctx, category: discord.CategoryChannel):
+        """Toggle plain-text room names for a temporary room category."""
+        async with self.config.guild(ctx.guild).temporary_categories() as categories:
+            if category.id in categories:
+                categories.remove(category.id)
+                enabled = False
+            else:
+                categories.append(category.id)
+                enabled = True
+        await ctx.send(f"Temporary room naming for {discord.utils.escape_markdown(category.name)}: {enabled}", allowed_mentions=discord.AllowedMentions.none())
+
     @voicelog.command(name="settings")
     async def settings(self, ctx):
         """Show current configuration."""
@@ -62,7 +74,7 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
         await ctx.send(
             f"Enabled: {data['enabled']} | Bots: {data['include_bots']} | "
             f"Joins: {data['joins']} | Leaves: {data['leaves']} | "
-            f"Excluded channels: {len(data['excluded'])}"
+            f"Excluded channels: {len(data['excluded'])} | Temporary categories: {len(data['temporary_categories'])}"
         )
 
     @commands.Cog.listener()
@@ -72,12 +84,14 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
         # Snapshot names before awaiting configuration: temporary rooms may disappear.
         previous_name = before.channel.name if before.channel else None
         next_name = after.channel.name if after.channel else None
+        previous_category = before.channel.category_id if before.channel else None
+        next_category = after.channel.category_id if after.channel else None
         data = await self.config.guild(member.guild).all()
         if not data["enabled"] or (member.bot and not data["include_bots"]):
             return
-        for channel, channel_name, event, enabled in (
-            (before.channel, previous_name, "left", data["leaves"]),
-            (after.channel, next_name, "joined", data["joins"]),
+        for channel, channel_name, category_id, event, enabled in (
+            (before.channel, previous_name, previous_category, "left", data["leaves"]),
+            (after.channel, next_name, next_category, "joined", data["joins"]),
         ):
             if not enabled or not isinstance(channel, discord.VoiceChannel):
                 continue
@@ -90,9 +104,10 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
             if not (perms.view_channel and perms.send_messages):
                 continue
             name = discord.utils.escape_markdown(member.display_name)
+            destination = (f"**{discord.utils.escape_markdown(channel_name)}**" if category_id in data["temporary_categories"] else channel.mention)
             try:
                 await channel.send(
-                    f"**{name}** {event} **{discord.utils.escape_markdown(channel_name)}**.",
+                    f"**{name}** {event} {destination}.",
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
             except discord.HTTPException:
