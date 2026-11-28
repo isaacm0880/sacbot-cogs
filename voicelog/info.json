@@ -1,0 +1,15 @@
+{
+  "author": [
+    "isaacm0880"
+  ],
+  "name": "VoiceLog",
+  "short": "Log voice activity in voice channel chats.",
+  "description": "Logs joins and leaves in the associated voice channel text chat. Development preview.",
+  "requirements": [],
+  "tags": [
+    "voice",
+    "logging"
+  ],
+  "type": "COG",
+  "end_user_data_statement": "Stores guild configuration and excluded channel IDs. Sends voice activity messages to Discord; does not persist member records locally."
+}
