@@ -15,7 +15,7 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
     def __init__(self, bot):
         self.bot = bot
         self.config = Config.get_conf(self, identifier=824196031705, force_registration=True)
-        self.config.register_guild(enabled=False, include_bots=False, excluded=[], joins=True, leaves=True, temporary_categories=[])
+        self.config.register_guild(enabled=False, include_bots=False, excluded=[], joins=True, leaves=True, temporary_categories=[], temporary_rooms=[])
 
     @commands.group(name="sb-voicelog")
     @commands.guild_only()
@@ -55,9 +55,22 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
         await group.leaves.set(leaves)
         await ctx.send(f"Joins: {joins}; leaves: {leaves}.")
 
-    @voicelog.command(name="temporarycategory")
-    async def temporarycategory(self, ctx, category: discord.CategoryChannel):
-        """Toggle plain-text room names for a temporary room category."""
+    @voicelog.command(name="temporaryroom", aliases=["temporarycategory"])
+    async def temporaryroom(self, ctx, channel_id: int):
+        """Toggle plain-text names for a voice channel or category by ID."""
+        category = ctx.guild.get_channel(channel_id)
+        if not isinstance(category, (discord.CategoryChannel, discord.VoiceChannel)):
+            await ctx.send("Provide the ID of a voice channel or category in this server.")
+            return
+        if isinstance(category, discord.VoiceChannel):
+            async with self.config.guild(ctx.guild).temporary_rooms() as rooms:
+                enabled = category.id not in rooms
+                if enabled:
+                    rooms.append(category.id)
+                else:
+                    rooms.remove(category.id)
+            await ctx.send(f"Temporary room naming for {discord.utils.escape_markdown(category.name)}: {enabled}", allowed_mentions=discord.AllowedMentions.none())
+            return
         async with self.config.guild(ctx.guild).temporary_categories() as categories:
             if category.id in categories:
                 categories.remove(category.id)
@@ -104,7 +117,7 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
             if not (perms.view_channel and perms.send_messages):
                 continue
             name = discord.utils.escape_markdown(member.display_name)
-            destination = (f"**{discord.utils.escape_markdown(channel_name)}**" if category_id in data["temporary_categories"] else channel.mention)
+            destination = (f"**{discord.utils.escape_markdown(channel_name)}**" if category_id in data["temporary_categories"] or channel.id in data["temporary_rooms"] else channel.mention)
             try:
                 await channel.send(
                     f"**{name}** {event} {destination}.",
