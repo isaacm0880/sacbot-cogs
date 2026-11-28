@@ -1,5 +1,7 @@
 # SacBot Cogs development roadmap
 
+Use Python-identifier installable folders `sbvoicelog`, `sbembedbuilder`, `sbautopublish`, `sbwelcomer`, and `sbautoroom`. Visible names and command groups use the `sb-` prefix; SacBot's prefix is `sb!`.
+
 All five cogs must be independently installable through Red Downloader, use guild-scoped Red Config, and expose authenticated Red-Web-Dashboard third-party pages before stable release.
 
 ## EmbedBuilder

@@ -6,10 +6,10 @@ from .dashboard_integration import DashboardIntegration
 import discord
 from redbot.core import Config, commands
 
-log = logging.getLogger("red.sacbot.voicelog")
+log = logging.getLogger("red.sacbot.sbvoicelog")
 
 
-class VoiceLog(DashboardIntegration, commands.Cog):
+class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
     """Log voice activity in the voice channel's own text chat."""
 
     def __init__(self, bot):
@@ -17,7 +17,7 @@ class VoiceLog(DashboardIntegration, commands.Cog):
         self.config = Config.get_conf(self, identifier=824196031705, force_registration=True)
         self.config.register_guild(enabled=False, include_bots=False, excluded=[], joins=True, leaves=True)
 
-    @commands.group()
+    @commands.group(name="sb-voicelog")
     @commands.guild_only()
     @commands.admin_or_permissions(manage_guild=True)
     async def voicelog(self, ctx):

@@ -28,11 +28,13 @@ class DashboardIntegration:
     )
     async def dashboard_settings(
         self,
-        user: typing.Union[discord.Member, discord.User],
-        guild: discord.Guild,
+        user_id: int,
+        guild_id: int,
         **kwargs,
     ) -> typing.Dict[str, typing.Any]:
         """Edit VoiceLog configuration in the selected guild."""
+        user = kwargs['user']
+        guild = kwargs['guild']
         # OAuth login alone is not authorization to edit a guild's settings.
         if not (
             await self.bot.is_owner(user)
@@ -44,7 +46,7 @@ class DashboardIntegration:
                 )
             )
         ):
-            return {"status": 1, "error_code": 403}
+            return {"status": 1, "error_code": 403, "message": "Manage Server permission is required."}
 
         import wtforms
 
@@ -73,7 +75,7 @@ class DashboardIntegration:
             return {
                 "status": 0,
                 "notifications": [
-                    {"message": "VoiceLog settings saved.", "category": "success"}
+                    {"message": "sb-voicelog settings saved.", "category": "success"}
                 ],
                 "redirect_url": kwargs["request_url"],
             }
@@ -85,7 +87,7 @@ class DashboardIntegration:
                     "<h3>VoiceLog settings</h3>"
                     "<p>Voice activity is logged in each voice channel's text chat.</p>"
                     "{{ form|safe }}"
-                    "<p>Use the <code>voicelog exclude</code> command to set "
+                    "<p>Use the <code>sb!sb-voicelog exclude</code> command to set "
                     "channel exclusions.</p>"
                 ),
                 "form": form,
