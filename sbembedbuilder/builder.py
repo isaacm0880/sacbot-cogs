@@ -128,5 +128,5 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
         return {
             "status": 0,
             "notifications": notices,
-            "web_content": {"source": EDITOR.read_text(encoding="utf-8"), "form": form},
+            "web_content": {"source": EDITOR.read_text(encoding="utf-8"), "form": form, "fullscreen": True},
         }
