@@ -56,6 +56,7 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                 choices=[(str(channel.id), "#" + channel.name) for channel in channels],
                 validators=[wtforms.validators.DataRequired()],
             )
+            content = wtforms.TextAreaField("Message content (optional)", validators=[wtforms.validators.Length(max=2000)])
             title = wtforms.StringField("Title")
             description = wtforms.TextAreaField("Description")
             url = wtforms.StringField("Title link (HTTPS)")
@@ -77,7 +78,7 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
             )
             custom_timestamp = wtforms.StringField("Custom timestamp (ISO 8601, including timezone)")
             fields_json = wtforms.HiddenField(default="[]")
-            submit = wtforms.SubmitField("Post embed")
+            submit = wtforms.SubmitField("Post message")
 
         form = BuilderForm()
         notices = []
@@ -93,6 +94,10 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                 ) or ""
                 if form.timestamp.data == "custom" and not stamp:
                     raise ValueError("Enter a custom timestamp with a timezone.")
+                message_content = form.content.data or ""
+                has_embed = any((form.title.data, form.description.data, form.author.data, form.footer.data, form.thumbnail.data, form.image.data, form.url.data, form.author_url.data, form.author_icon.data, form.footer_icon.data, stamp, (form.fields_json.data or "[]") != "[]"))
+                if not message_content.strip() and not has_embed:
+                    raise ValueError("Enter message content or an embed.")
                 embed = build_embed(
                     title=form.title.data or "",
                     description=form.description.data or "",
@@ -107,12 +112,12 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                     image=form.image.data or "",
                     footer_icon=form.footer_icon.data or "",
                     fields_json=form.fields_json.data or "[]",
-                )
+                ) if has_embed else None
                 # Channel and member permissions are evaluated for each request.
-                await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                await channel.send(content=message_content or None, embed=embed, allowed_mentions=discord.AllowedMentions.none())
                 return {
                     "status": 0,
-                    "notifications": [{"message": "Embed posted successfully.", "category": "success"}],
+                    "notifications": [{"message": "Message posted successfully.", "category": "success"}],
                     "redirect_url": kwargs["request_url"],
                 }
             except ValueError as exc:
