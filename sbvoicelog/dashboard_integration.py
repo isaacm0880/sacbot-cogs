@@ -57,7 +57,7 @@ class DashboardIntegration:
             def __init__(self):
                 super().__init__(prefix="voicelog_settings_")
 
-            enabled = wtforms.BooleanField("Enable voice logs", default=current["enabled"])
+            enabled = wtforms.SelectField("Enable voice logs", choices=[("yes", "Enabled"), ("no", "Disabled")], default="yes" if current["enabled"] else "no")
             include_bots = wtforms.BooleanField(
                 "Include bots", default=current["include_bots"]
             )
@@ -68,7 +68,7 @@ class DashboardIntegration:
         form = SettingsForm()
         if form.validate_on_submit():
             # Update only explicit, validated fields; settings are guild scoped.
-            await config.enabled.set(bool(form.enabled.data))
+            await config.enabled.set(form.enabled.data == "yes")
             await config.include_bots.set(bool(form.include_bots.data))
             await config.joins.set(bool(form.joins.data))
             await config.leaves.set(bool(form.leaves.data))
