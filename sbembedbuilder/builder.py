@@ -1,6 +1,12 @@
+"""Dashboard-powered embed editor for Red-DiscordBot."""
+from pathlib import Path
+
 import discord
 from redbot.core import commands
 from .embeds import build_embed
+
+EDITOR = Path(__file__).with_name("editor.html")
+
 
 def dashboard_page(*args, **kwargs):
     def decorate(func):
@@ -8,8 +14,10 @@ def dashboard_page(*args, **kwargs):
         return func
     return decorate
 
+
 class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
-    """Build Discord embeds from the dashboard."""
+    """Build and post rich Discord embeds from the Red-Web-Dashboard."""
+
     def __init__(self, bot):
         self.bot = bot
 
@@ -17,38 +25,103 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
     async def on_dashboard_cog_add(self, dashboard_cog):
         dashboard_cog.rpc.third_parties_handler.add_third_party(self)
 
-    @dashboard_page(name="builder", description="Create and post an embed.", methods=("GET", "POST"))
-    async def dashboard_builder(self, user_id, guild_id, **kwargs):
+    @dashboard_page(
+        name="builder", description="Create, preview and post an embed.",
+        methods=("GET", "POST"),
+    )
+    async def dashboard_builder(self, user_id: int, guild_id: int, **kwargs):
         import wtforms
-        user, guild = kwargs["user"], kwargs["guild"]
-        if not (await self.bot.is_owner(user) or (isinstance(user, discord.Member) and user.guild_permissions.manage_guild)):
-            return {"status": 1, "error_code": 403, "message": "Manage Server permission required."}
+
+        guild = kwargs["guild"]
+        user = kwargs["user"]
         member = guild.get_member(user.id)
-        channels = [c for c in guild.text_channels if guild.me and member is not None and
-                    c.permissions_for(member).view_channel and c.permissions_for(member).send_messages and
-                    c.permissions_for(guild.me).view_channel and c.permissions_for(guild.me).send_messages and
-                    c.permissions_for(guild.me).embed_links]
+        owner = await self.bot.is_owner(user)
+        if not (owner or (member and member.guild_permissions.manage_guild)):
+            return {"status": 1, "error_code": 403, "message": "Manage Server permission required."}
+        if member is None or guild.me is None:
+            return {"status": 1, "error_code": 403, "message": "You and the bot must belong to this server."}
+
+        channels = [
+            channel for channel in guild.text_channels
+            if channel.permissions_for(member).view_channel
+            and channel.permissions_for(member).send_messages
+            and channel.permissions_for(guild.me).view_channel
+            and channel.permissions_for(guild.me).send_messages
+            and channel.permissions_for(guild.me).embed_links
+        ]
+
         class BuilderForm(kwargs["Form"]):
-            channel = wtforms.SelectField("Channel", choices=[(str(c.id), c.name) for c in channels])
+            channel = wtforms.SelectField(
+                "Destination channel",
+                choices=[(str(channel.id), "#" + channel.name) for channel in channels],
+                validators=[wtforms.validators.DataRequired()],
+            )
             title = wtforms.StringField("Title")
             description = wtforms.TextAreaField("Description")
-            colour = wtforms.StringField("Colour (#RRGGBB)", default="#5865F2")
-            footer = wtforms.StringField("Footer")
-            timestamp = wtforms.StringField("Timestamp (blank, now, or ISO 8601 with timezone)")
+            url = wtforms.StringField("Title link (HTTPS)")
+            colour = wtforms.StringField("Embed colour", default="#5865F2")
+            author = wtforms.StringField("Author name")
+            author_url = wtforms.StringField("Author link (HTTPS)")
+            author_icon = wtforms.StringField("Author icon (HTTPS)")
+            thumbnail = wtforms.StringField("Thumbnail image (HTTPS)")
+            image = wtforms.StringField("Large image (HTTPS)")
+            footer = wtforms.StringField("Footer text")
+            footer_icon = wtforms.StringField("Footer icon (HTTPS)")
+            timestamp = wtforms.SelectField(
+                "Timestamp",
+                choices=[
+                    ("", "None"),
+                    ("now", "Time of posting"),
+                    ("custom", "Custom date/time"),
+                ],
+            )
+            custom_timestamp = wtforms.StringField("Custom timestamp (ISO 8601, including timezone)")
+            fields_json = wtforms.HiddenField(default="[]")
             submit = wtforms.SubmitField("Post embed")
+
         form = BuilderForm()
         notices = []
         if form.validate_on_submit():
             try:
                 channel = next((c for c in channels if str(c.id) == form.channel.data), None)
                 if channel is None:
-                    raise ValueError("Select an accessible channel.")
-                embed = build_embed(form.title.data or "", form.description.data or "",
-                                    form.colour.data or "", form.timestamp.data or "", form.footer.data or "")
+                    raise ValueError("Select a channel you can post to.")
+                stamp = (
+                    form.custom_timestamp.data
+                    if form.timestamp.data == "custom"
+                    else form.timestamp.data
+                ) or ""
+                if form.timestamp.data == "custom" and not stamp:
+                    raise ValueError("Enter a custom timestamp with a timezone.")
+                embed = build_embed(
+                    title=form.title.data or "",
+                    description=form.description.data or "",
+                    colour=form.colour.data or "",
+                    timestamp=stamp,
+                    footer=form.footer.data or "",
+                    url=form.url.data or "",
+                    author=form.author.data or "",
+                    author_url=form.author_url.data or "",
+                    author_icon=form.author_icon.data or "",
+                    thumbnail=form.thumbnail.data or "",
+                    image=form.image.data or "",
+                    footer_icon=form.footer_icon.data or "",
+                    fields_json=form.fields_json.data or "[]",
+                )
+                # Channel and member permissions are evaluated for each request.
                 await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
-                return {"status": 0, "notifications": [{"message": "Embed posted.", "category": "success"}],
-                        "redirect_url": kwargs["request_url"]}
-            except (ValueError, discord.HTTPException) as exc:
-                notices.append({"message": str(exc) if isinstance(exc, ValueError) else "Discord rejected the message.", "category": "danger"})
-        return {"status": 0, "notifications": notices, "web_content": {
-            "source": "<h3>Embed builder — development preview</h3>{{ form|safe }}", "form": form}}
+                return {
+                    "status": 0,
+                    "notifications": [{"message": "Embed posted successfully.", "category": "success"}],
+                    "redirect_url": kwargs["request_url"],
+                }
+            except ValueError as exc:
+                notices.append({"message": str(exc), "category": "danger"})
+            except discord.HTTPException:
+                notices.append({"message": "Discord rejected the message. Check URLs and permissions.", "category": "danger"})
+
+        return {
+            "status": 0,
+            "notifications": notices,
+            "web_content": {"source": EDITOR.read_text(encoding="utf-8"), "form": form},
+        }
