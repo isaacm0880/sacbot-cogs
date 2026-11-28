@@ -41,7 +41,7 @@ class AutoRoom(commands.Cog, name="sb-autoroom"):
                     else:
                         rooms.pop(key)
 
-    @commands.group(name="sb-autoroom")
+    @commands.hybrid_group(name="sb-autoroom")
     @commands.guild_only()
     @commands.admin_or_permissions(manage_guild=True)
     async def autoroom(self, ctx):
