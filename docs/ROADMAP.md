@@ -31,4 +31,4 @@ All five cogs must be independently installable through Red Downloader, use guil
 - Test guild isolation, restart recovery, concurrent events, deleted channels/messages, permission failures and unload behavior.
 - Stable release requires passing CI and live testing on SacBot, including dashboard pages and persistence.
 
-Initial implementation: VoiceLog join/leave/move baseline. Remaining features and dashboard are not yet implemented.
+Initial implementation: VoiceLog join/leave/move baseline and an authenticated Dashboard guild settings page. Extended VoiceLog controls, other cogs, and runtime testing are not yet implemented.
