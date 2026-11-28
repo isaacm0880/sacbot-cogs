@@ -1,0 +1,9 @@
+{
+  "author": [
+    "isaacm0880"
+  ],
+  "name": "SacBot Cogs",
+  "short": "Custom Red-DiscordBot cogs for SacBot.",
+  "description": "A collection of custom cogs for Red-DiscordBot.",
+  "install_msg": "Thanks for installing SacBot Cogs! Use `[p]cog install sacbot-cogs <cog>` and `[p]load <cog>` to get started."
+}
