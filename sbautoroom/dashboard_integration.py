@@ -17,7 +17,10 @@ class DashboardIntegration:
 
     @dashboard_page(name="settings", description="Manage AutoRoom sources and active rooms.", methods=("GET", "POST"))
     async def dashboard_settings(self, user_id: int, guild_id: int, **kwargs):
-        user, guild = kwargs["user"], kwargs["guild"]
+        user = kwargs["user"]
+        guild = self.bot.get_guild(int(guild_id))
+        if guild is None:
+            return {"status": 1, "error_code": 404, "message": "Server not found."}
         member = guild.get_member(user.id)
         if not (await self.bot.is_owner(user) or (member and member.guild_permissions.manage_guild)):
             return {"status": 1, "error_code": 403, "message": "Manage Server permission is required."}
@@ -28,6 +31,11 @@ class DashboardIntegration:
         current = await config.all()
         voice_choices = [(str(c.id), (c.category.name + " / " if c.category else "") + c.name) for c in guild.voice_channels if str(c.id) not in current["rooms"]]
         category_choices = [(str(c.id), c.name) for c in guild.categories]
+        if not category_choices:
+            try:
+                category_choices = [(str(c.id), c.name) for c in await guild.fetch_channels() if isinstance(c, discord.CategoryChannel)]
+            except discord.HTTPException:
+                pass
 
         class SettingsForm(kwargs["Form"]):
             def __init__(self):
@@ -71,16 +79,19 @@ class DashboardIntegration:
             if isinstance(channel, discord.VoiceChannel):
                 rooms.append({"name": channel.name, "owner": owner.display_name if owner else str(value["owner"]), "members": len(channel.members)})
 
+        from html import escape
+        source_rows = "".join("<tr><td>" + escape(x["source"]) + "</td><td>" + escape(x["category"]) + "</td><td>" + escape(x["template"]) + "</td></tr>" for x in sources) or '<tr><td colspan="3">No sources configured.</td></tr>'
+        room_rows = "".join("<tr><td>" + escape(x["name"]) + "</td><td>" + escape(x["owner"]) + "</td><td>" + str(x["members"]) + "</td></tr>" for x in rooms) or '<tr><td colspan="3">No active rooms.</td></tr>'
         return {"status": 0, "web_content": {"source": """
 <h3>AutoRoom settings</h3>
 <p>Configure join-to-create voice channels. Use <code>{user}</code> for the creator's display name. To edit a source, select it and enter its updated settings.</p>
 {{ form|safe }}
 <h4 class="mt-4">Configured sources</h4>
 <table class="table"><thead><tr><th>Source</th><th>Destination</th><th>Room name</th></tr></thead><tbody>
-{% for source in sources %}<tr><td>{{ source.source|e }}</td><td>{{ source.category|e }}</td><td>{{ source.template|e }}</td></tr>{% else %}<tr><td colspan="3">No sources configured.</td></tr>{% endfor %}
+""" + source_rows + """
 </tbody></table>
 <h4 class="mt-4">Active AutoRooms</h4>
 <table class="table"><thead><tr><th>Room</th><th>Owner</th><th>Members</th></tr></thead><tbody>
-{% for room in rooms %}<tr><td>{{ room.name|e }}</td><td>{{ room.owner|e }}</td><td>{{ room.members }}</td></tr>{% else %}<tr><td colspan="3">No active rooms.</td></tr>{% endfor %}
+""" + room_rows + """
 </tbody></table>
-""", "form": form, "sources": sources, "rooms": rooms}}
+""", "form": form}}
