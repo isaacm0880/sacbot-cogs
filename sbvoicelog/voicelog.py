@@ -45,7 +45,7 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
             else:
                 excluded.append(channel.id)
                 status = "excluded"
-        await ctx.send(f"{channel.mention} is now {status}.")
+        await ctx.send(f"**{discord.utils.escape_markdown(channel.name)}** is now {status}.", allowed_mentions=discord.AllowedMentions.none())
 
     @voicelog.command(name="events")
     async def events(self, ctx, joins: bool, leaves: bool):
@@ -69,12 +69,15 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
     async def on_voice_state_update(self, member, before, after):
         if before.channel == after.channel:
             return
+        # Snapshot names before awaiting configuration: temporary rooms may disappear.
+        previous_name = before.channel.name if before.channel else None
+        next_name = after.channel.name if after.channel else None
         data = await self.config.guild(member.guild).all()
         if not data["enabled"] or (member.bot and not data["include_bots"]):
             return
-        for channel, event, enabled in (
-            (before.channel, "left", data["leaves"]),
-            (after.channel, "joined", data["joins"]),
+        for channel, channel_name, event, enabled in (
+            (before.channel, previous_name, "left", data["leaves"]),
+            (after.channel, next_name, "joined", data["joins"]),
         ):
             if not enabled or not isinstance(channel, discord.VoiceChannel):
                 continue
@@ -89,7 +92,7 @@ class VoiceLog(DashboardIntegration, commands.Cog, name="sb-voicelog"):
             name = discord.utils.escape_markdown(member.display_name)
             try:
                 await channel.send(
-                    f"**{name}** {event} the voice channel.",
+                    f"**{name}** {event} **{discord.utils.escape_markdown(channel_name)}**.",
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
             except discord.HTTPException:
