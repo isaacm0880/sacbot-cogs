@@ -1,0 +1,18 @@
+{
+  "author": [
+    "isaacm0880"
+  ],
+  "name": "Example",
+  "short": "A minimal example cog.",
+  "description": "Adds a hello command to demonstrate the Red-DiscordBot cog structure.",
+  "install_msg": "Example installed. Load it with `[p]load example`, then run `[p]hello`.",
+  "requirements": [],
+  "tags": [
+    "example",
+    "utility"
+  ],
+  "type": "COG",
+  "hidden": false,
+  "disabled": false,
+  "end_user_data_statement": "This cog does not persistently store end-user data."
+}
