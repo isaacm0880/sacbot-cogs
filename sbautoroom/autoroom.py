@@ -1,13 +1,15 @@
 import asyncio
 import logging
 
+from .dashboard_integration import DashboardIntegration
+
 import discord
 from redbot.core import Config, commands
 
 log = logging.getLogger("red.sacbot.sbautoroom")
 
 
-class AutoRoom(commands.Cog, name="sb-autoroom"):
+class AutoRoom(DashboardIntegration, commands.Cog, name="sb-autoroom"):
     def __init__(self, bot):
         self.bot = bot
         self.config = Config.get_conf(self, identifier=824196031706, force_registration=True)
