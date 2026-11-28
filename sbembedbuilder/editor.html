@@ -70,6 +70,21 @@
 #sb-editor [hidden]{display:none!important}
 @media(max-width:1100px){ #sb-editor .sb-columns{grid-template-columns:1fr}#sb-editor .sb-preview-wrap{position:static}}
 @media(max-width:560px){ #sb-editor .sb-panel{padding:12px}#sb-editor .sb-editor-form form{grid-template-columns:1fr}#sb-editor .sb-editor-form form .mb-3{grid-column:1/-1}#sb-editor .sb-field-grid{grid-template-columns:1fr}}
+
+#sb-editor .sb-columns{grid-template-columns:minmax(300px,45fr) minmax(0,55fr);gap:0;min-height:75vh;background:#313338;border:1px solid #202225;border-radius:8px;overflow:visible}
+#sb-editor .sb-panel{border:0;border-radius:0;padding:20px;background:#2b2d31}
+#sb-editor .sb-preview-wrap{background:#313338;position:sticky;top:10px}
+#sb-editor .sb-discord{padding:12px 0;background:transparent}
+#sb-editor .sb-editor-form form{display:flex;flex-direction:column;gap:8px}
+#sb-editor .sb-section{background:#232428;border-radius:7px;padding:0 12px}
+#sb-editor .sb-section summary{cursor:pointer;padding:13px 0;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.025em;color:#e5e7eb}
+#sb-editor .sb-section .mb-3{padding:0 0 12px}
+#sb-editor .sb-section #sb-fields-editor{margin-bottom:12px}
+#sb-editor .sb-editor-form form .text-center{position:sticky;bottom:0;background:#2b2d31;padding:8px 0;z-index:2}
+#sb-editor .sb-editor-form form .text-center input{margin:0!important}
+#sb-editor .sb-embed{max-width:520px}
+#sb-editor .sb-heading{padding:0 4px}
+@media(max-width:850px){ #sb-editor .sb-columns{grid-template-columns:1fr}#sb-editor .sb-preview-wrap{position:static}}
 </style>
 
 <div id="sb-editor">
@@ -162,6 +177,32 @@
   var submitZone = form.querySelector(".text-center");
   if (submitZone) form.insertBefore(editor, submitZone);
   else form.appendChild(editor);
+
+
+  // Group the existing WTForms controls without changing names or CSRF handling.
+  var groups = [
+    ["Message content", ["content"], true],
+    ["Author", ["author","author_url","author_icon"], false],
+    ["Title", ["title","url"], true],
+    ["Description", ["description"], true],
+    ["Fields", ["fields_json"], false],
+    ["Thumbnail", ["thumbnail"], false],
+    ["Image", ["image"], false],
+    ["Footer and timestamp", ["footer","footer_icon","timestamp","custom_timestamp"], false],
+    ["Embed colour", ["colour"], false]
+  ];
+  groups.forEach(function(group) {
+    var section = document.createElement("details");
+    section.className = "sb-section"; section.open = group[2];
+    var heading = document.createElement("summary"); heading.textContent = group[0];
+    section.appendChild(heading);
+    group[1].forEach(function(id) {
+      var control = by(id);
+      var wrapper = id === "fields_json" ? editor : control && control.closest(".mb-3");
+      if (wrapper) section.appendChild(wrapper);
+    });
+    if (submitZone) form.insertBefore(section, submitZone); else form.appendChild(section);
+  });
 
   function makeControl(labelText, tag, initial, onChange) {
     var label = document.createElement("label");
