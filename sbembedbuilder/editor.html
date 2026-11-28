@@ -93,6 +93,7 @@
           <div class="sb-avatar">S</div>
           <div class="sb-message-body">
             <div class="sb-sender"><strong>SacBot</strong><span class="sb-app">APP</span><span class="sb-post-time">Today</span></div>
+            <div id="sb-preview-content" style="white-space:pre-wrap;margin-bottom:9px" hidden></div>
             <div class="sb-embed" id="sb-preview-embed">
               <div class="sb-embed-grid"><div class="sb-embed-main">
                 <div class="sb-author" id="sb-preview-author" hidden><img id="sb-preview-author-icon" class="sb-icon" alt="" hidden><span id="sb-preview-author-text"></span></div>
@@ -108,7 +109,7 @@
           </div>
         </div>
       </div>
-      <p class="sb-note">This is an approximate preview. Discord may render Markdown, links and images differently. Changes are not posted until you press <strong>Post embed</strong>.</p>
+      <p class="sb-note">This is an approximate preview. Discord may render Markdown, links and images differently. Changes are not posted until you press <strong>Post message</strong>.</p>
       <section class="sb-time-helper">
         <strong>Discord timestamp generator</strong>
         <div class="sb-time-tools">
@@ -218,6 +219,8 @@
     });
   }
   function updatePreview() {
+    put("sb-preview-content", value("content"));
+    show("sb-preview-content", Boolean(value("content")));
     var colour = value("colour");
     by("sb-preview-embed").style.borderLeftColor = /^#[0-9a-fA-F]{6}$/.test(colour) ? colour : "#5865F2";
     put("sb-preview-title", value("title"));
@@ -258,6 +261,14 @@
     by("sb-char-total").classList.toggle("warning", count > 6000);
     var any = Boolean(value("title") || value("description") || value("author") || footer || value("thumbnail") || value("image") || fields.length);
     show("sb-preview-empty", !any);
+    show("sb-preview-embed", any || !value("content"));
+    var messageInput = by("content");
+    if (messageInput) {
+      messageInput.maxLength = 2000;
+      var counter = by("sb-message-count");
+      if (!counter) { counter = document.createElement("small"); counter.id = "sb-message-count"; messageInput.parentNode.appendChild(counter); }
+      counter.textContent = messageInput.value.length + " / 2000";
+    }
     updateTimestampGenerator();
   }
   function updateTimestampGenerator() {
