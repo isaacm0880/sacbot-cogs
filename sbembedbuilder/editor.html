@@ -89,6 +89,16 @@
 #sb-editor .sb-time-tools select,#sb-editor .sb-time-tools input{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 #sb-editor .sb-ts-preview{background:#313338;border-radius:6px;padding:12px;margin-top:10px;color:#dbdee1}
 #sb-editor .sb-ts-preview span{background:#41434a;padding:2px 5px;border-radius:3px}
+#sb-editor .sb-field-grid{grid-template-columns:1fr}
+#sb-editor .sb-field-row textarea{min-height:180px}
+#sb-editor .sb-format{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+#sb-editor .sb-format button{padding:4px 8px}
+#sb-editor .sb-avatar.custom{background:transparent}
+#sb-editor .sb-spoiler{background:#202225;color:transparent;cursor:pointer}
+#sb-editor .sb-spoiler:hover,#sb-editor .sb-spoiler:focus{color:inherit}
+#sb-editor .sb-discord pre{white-space:pre-wrap;background:#202225;padding:8px}
+#sb-editor .sb-discord code{background:#202225;color:inherit}
+#sb-editor .sb-discord a{color:#63aaff}
 </style>
 
 <div id="sb-editor">
@@ -190,7 +200,7 @@
     ["Author", ["author","author_url","author_icon"], false],
     ["Title", ["title","url"], true],
     ["Description", ["description"], true],
-    ["Fields", ["fields_json"], false],
+    ["Fields", ["fields_json"], true],
     ["Thumbnail", ["thumbnail"], false],
     ["Image", ["image"], false],
     ["Footer and timestamp", ["footer","footer_icon","timestamp","custom_timestamp"], false],
@@ -209,6 +219,53 @@
     if (submitZone) form.insertBefore(section, submitZone); else form.appendChild(section);
   });
 
+  function markdown(node, raw, depth) {
+    node.replaceChildren();
+    depth = depth || 0;
+    if (depth > 8) { node.textContent = raw; return; }
+    var pattern = /(\x60\x60\x60[\s\S]*?\x60\x60\x60|\x60[^\x60\n]+\x60|\*\*\*[\s\S]+?\*\*\*|\*\*[\s\S]+?\*\*|__[\s\S]+?__|~~[\s\S]+?~~|\|\|[\s\S]+?\|\||\*[^*\n]+\*|_[^_\n]+_|\[[^\]\n]+\]\(https:\/\/[^\s)]+\))/g;
+    var last = 0, m;
+    while ((m = pattern.exec(raw))) {
+      node.appendChild(document.createTextNode(raw.slice(last,m.index)));
+      var t = m[0], el, inner, n = 2;
+      if (t.startsWith("\x60\x60\x60")) {
+        el = document.createElement("pre"); el.textContent = t.slice(3,-3).replace(/^\w+\n/,"");
+      } else if (t.startsWith("\x60")) {
+        el = document.createElement("code"); el.textContent = t.slice(1,-1);
+      } else if (t.startsWith("[")) {
+        var split = t.lastIndexOf("]("), url = safeUrl(t.slice(split+2,-1));
+        el = document.createElement(url ? "a" : "span");
+        if (url) { el.href=url; el.target="_blank"; el.rel="noopener noreferrer"; }
+        el.textContent = t.slice(1,split);
+      } else {
+        if (t.startsWith("***")) { el=document.createElement("strong"); n=3; inner=document.createElement("em"); el.appendChild(inner); }
+        else if (t.startsWith("**")) el=document.createElement("strong");
+        else if (t.startsWith("__")) el=document.createElement("u");
+        else if (t.startsWith("~~")) el=document.createElement("s");
+        else if (t.startsWith("||")) { el=document.createElement("span"); el.className="sb-spoiler"; el.tabIndex=0; }
+        else { el=document.createElement("em"); n=1; }
+        markdown(inner || el,t.slice(n,-n),depth+1);
+      }
+      node.appendChild(el); last=pattern.lastIndex;
+    }
+    node.appendChild(document.createTextNode(raw.slice(last)));
+  }
+  function toolbar(input) {
+    var bar=document.createElement("div"); bar.className="sb-format";
+    [["Bold","**","**"],["Italic","*","*"],["Underline","__","__"],["Strike","~~","~~"],["Spoiler","||","||"],["Code","\x60","\x60"],["Code block","\x60\x60\x60\n","\n\x60\x60\x60"],["Link","[","](https://example.com)"]].forEach(function(spec) {
+      var button=document.createElement("button"); button.type="button"; button.className="sb-small-btn"; button.textContent=spec[0];
+      button.addEventListener("mousedown",function(e){e.preventDefault();});
+      button.addEventListener("click",function(){
+        var start=input.selectionStart, end=input.selectionEnd, selected=input.value.slice(start,end);
+        input.setRangeText(spec[1]+selected+spec[2],start,end,"end");
+        input.focus(); input.setSelectionRange(start+spec[1].length,start+spec[1].length+selected.length);
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+      });
+      bar.appendChild(button);
+    });
+    input.parentNode.insertBefore(bar,input);
+  }
+  ["content","description","title"].forEach(function(id){var input=by(id); if(input) toolbar(input);});
   function makeControl(labelText, tag, initial, onChange) {
     var label = document.createElement("label");
     label.textContent = labelText;
@@ -216,6 +273,7 @@
     input.value = typeof initial === "string" ? initial : "";
     input.addEventListener("input", function () { onChange(input.value); syncFields(); });
     label.appendChild(input);
+    toolbar(input);
     return label;
   }
   function renderFieldInputs() {
@@ -260,6 +318,7 @@
     picker.addEventListener("input", function () {
       colourText.value = picker.value; colourText.dispatchEvent(new Event("input", {bubbles: true}));
     });
+    colourText.addEventListener("blur", function () { if (/^[0-9a-fA-F]{6}$/.test(colourText.value.trim())) { colourText.value = "#" + colourText.value.trim(); updatePreview(); } });
     colourText.addEventListener("input", function () {
       if (/^#[0-9a-fA-F]{6}$/.test(colourText.value)) picker.value = colourText.value;
     });
@@ -277,14 +336,16 @@
     put("sb-sender-initial", sender.charAt(0).toUpperCase());
     previewImg("sb-sender-avatar", avatar);
     show("sb-sender-initial", !safeUrl(avatar));
-    put("sb-preview-content", value("content"));
+    by("sb-sender-avatar").parentNode.classList.toggle("custom", Boolean(safeUrl(avatar)));
+    markdown(by("sb-preview-content"), value("content"));
     show("sb-preview-content", Boolean(value("content")));
     var colour = value("colour");
+    if (/^[0-9a-fA-F]{6}$/.test(colour)) colour = "#" + colour;
     by("sb-preview-embed").style.borderLeftColor = /^#[0-9a-fA-F]{6}$/.test(colour) ? colour : "#5865F2";
-    put("sb-preview-title", value("title"));
+    markdown(by("sb-preview-title"), value("title"));
     show("sb-preview-title", Boolean(value("title")));
     by("sb-preview-title").classList.toggle("link", Boolean(safeUrl(value("url"))));
-    put("sb-preview-description", value("description"));
+    markdown(by("sb-preview-description"), value("description"));
     show("sb-preview-description", Boolean(value("description")));
     put("sb-preview-author-text", value("author"));
     show("sb-preview-author", Boolean(value("author")));
@@ -296,11 +357,11 @@
     var fieldContainer = by("sb-preview-fields");
     fieldContainer.replaceChildren();
     fields.forEach(function (item) {
-      if (!item.name && !item.value) return;
+
       var box = document.createElement("div");
       box.className = "sb-field-preview" + (item.inline ? " inline" : "");
-      var name = document.createElement("strong"); name.textContent = item.name || "Field name";
-      var contents = document.createElement("span"); contents.textContent = item.value || "Field value";
+      var name = document.createElement("strong"); markdown(name, item.name || "\u200b");
+      var contents = document.createElement("span"); markdown(contents, item.value || "\u200b");
       box.appendChild(name); box.appendChild(contents); fieldContainer.appendChild(box);
     });
     var stamp = value("timestamp");
@@ -314,7 +375,7 @@
     var custom = by("custom_timestamp");
     if (custom) { var group = custom.closest(".mb-3"); if (group) group.hidden = stamp !== "custom"; }
     var count = ["title", "description", "footer", "author"].reduce(function (sum, id) { return sum + value(id).length; }, 0);
-    fields.forEach(function (item) { count += (item.name || "").length + (item.value || "").length; });
+    fields.forEach(function (item) { count += (item.name && item.name.trim() ? item.name.length : 1) + (item.value && item.value.trim() ? item.value.length : 1); });
     put("sb-char-total", count + " / 6000");
     by("sb-char-total").classList.toggle("warning", count > 6000);
     var any = Boolean(value("title") || value("description") || value("author") || footer || value("thumbnail") || value("image") || fields.length);
