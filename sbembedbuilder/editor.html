@@ -110,6 +110,11 @@
 #sb-editor .sb-field-row summary{cursor:pointer;padding:8px 0;text-transform:none;overflow-wrap:anywhere}
 #sb-editor .sb-field-row[open] summary{margin-bottom:8px;border-bottom:1px solid var(--sb-line)}
 #sb-editor .sb-embed + .sb-embed{margin-top:8px}
+#sb-editor .sb-embed-panels{display:grid;gap:10px;padding:10px 0}
+#sb-editor .sb-embed-panel{border:1px solid var(--sb-line);border-radius:8px;background:#2b2d31;padding:10px}
+#sb-editor .sb-embed-panel>summary{font-size:.9rem;text-transform:none;padding:8px;overflow-wrap:anywhere}
+#sb-editor .sb-nested-editor{display:grid;gap:6px}
+#sb-editor .sb-format button{font-size:.72rem;padding:3px 6px}
 </style>
 
 <div id="sb-editor" data-channels="SB_CHANNEL_DATA_PLACEHOLDER">
@@ -279,15 +284,17 @@
   });
 
   var selector=document.createElement("div"); selector.className="sb-section";
-  var tabs=document.createElement("div"); tabs.className="sb-format"; selector.appendChild(tabs);
+  var tabs=document.createElement("div"); tabs.className="sb-embed-panels"; selector.appendChild(tabs);
   var controls=document.createElement("div"); controls.className="sb-format"; selector.appendChild(controls);
   var firstEmbedSection=by("author").closest("details");
   form.insertBefore(selector,firstEmbedSection);
+  var embedSections=Array.from(form.querySelectorAll("details.sb-section")).filter(function(n){return n===firstEmbedSection || Boolean(firstEmbedSection.compareDocumentPosition(n)&4);});
+  var sharedEditor=document.createElement("div"); sharedEditor.className="sb-nested-editor"; embedSections.forEach(function(n){sharedEditor.appendChild(n);});
   function action(label,fn,parent) {
     var b=document.createElement("button"); b.type="button"; b.className="sb-small-btn"; b.textContent=label; b.addEventListener("click",fn); parent.appendChild(b); return b;
   }
   function loadEntry(index) {
-    switching=true; active=index;
+    switching=true; active=index; tabs.dataset.rebuild="yes";
     embedIds.forEach(function(id){by(id).value=entries[index].values[id];});
     fields=JSON.parse(JSON.stringify(entries[index].fields));
     if(colourText) colourText.dispatchEvent(new Event("input",{bubbles:true}));
@@ -295,12 +302,23 @@
     renderFieldInputs(); switching=false; syncFields();
   }
   function renderTabs() {
+    if (sharedEditor.parentNode) sharedEditor.remove();
     tabs.replaceChildren();
     entries.forEach(function(e,i){
-      var b=action("Embed "+(i+1),function(){capture();loadEntry(i);},tabs);
-      b.setAttribute("aria-pressed",String(i===active)); if(i===active)b.style.background="#5865f2";
+      var panel=document.createElement("details");panel.className="sb-embed-panel";panel.open=i===active;
+      var summary=document.createElement("summary");summary.textContent="Embed "+(i+1)+(e.values.title?" — "+e.values.title.slice(0,60):"");panel.appendChild(summary);
+      var buttons=document.createElement("div");buttons.className="sb-format";panel.appendChild(buttons);
+      action("Duplicate",function(){capture();if(entries.length<10){entries.splice(i+1,0,JSON.parse(JSON.stringify(entries[i])));loadEntry(i+1);}},buttons).disabled=entries.length>=10;
+      action("Remove",function(){capture();if(entries.length>1){entries.splice(i,1);loadEntry(Math.min(i,entries.length-1));}},buttons).disabled=entries.length<=1;
+      function reorder(delta){capture();var target=i+delta;if(target<0||target>=entries.length)return;var entry=entries.splice(i,1)[0];entries.splice(target,0,entry);loadEntry(target);}
+      action("↑",function(){reorder(-1);},buttons).disabled=i===0;
+      action("↓",function(){reorder(1);},buttons).disabled=i===entries.length-1;
+      summary.addEventListener("click",function(ev){if(i!==active){ev.preventDefault();capture();loadEntry(i);}});
+      if(i===active)panel.appendChild(sharedEditor);
+      tabs.appendChild(panel);
     });
     addEmbed.disabled=duplicateEmbed.disabled=entries.length>=10;
+    removeEmbed.hidden=true; duplicateEmbed.hidden=true; moveUp.hidden=true; moveDown.hidden=true;
     removeEmbed.disabled=entries.length<=1;
     moveUp.disabled=active===0; moveDown.disabled=active===entries.length-1;
   }
@@ -535,7 +553,7 @@
       counter.textContent = messageInput.value.length + " / 2000";
     }
     if (!switching) {
-      capture(); renderTabs();
+      capture(); if (!tabs.children.length || tabs.children.length!==entries.length || Number(tabs.dataset.active)!==active || tabs.dataset.rebuild==="yes") {renderTabs();tabs.dataset.active=String(active);tabs.dataset.rebuild="no";}
       by("embeds_json").value=JSON.stringify(payloads());
       var total=entries.reduce(function(sum,e){
         return sum+["title","description","footer","author"].reduce(function(n,id){return n+e.values[id].length;},0)+e.fields.reduce(function(n,f){return n+(f.name.trim()?f.name.length:1)+(f.value.trim()?f.value.length:1);},0);
