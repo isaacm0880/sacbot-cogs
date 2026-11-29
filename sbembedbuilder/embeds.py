@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import json
+import re
 from urllib.parse import urlsplit
 
 import discord
@@ -49,8 +50,10 @@ def build_embed(
     description = description or ""
     footer = footer or ""
     author = author or ""
-    colour = colour or "#5865F2"
-    if len(colour) != 7 or not colour.startswith("#"):
+    colour = (colour or "#5865F2").strip()
+    if not colour.startswith("#"):
+        colour = "#" + colour
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", colour):
         raise ValueError("Colour must use #RRGGBB.")
     try:
         colour_value = int(colour[1:], 16)
@@ -78,7 +81,9 @@ def build_embed(
         value = entry.get("value")
         if not isinstance(name, str) or not isinstance(value, str):
             raise ValueError("Field names and values must be text.")
-        if not name.strip() or not value.strip() or len(name) > 256 or len(value) > 1024:
+        name = name if name.strip() else "\u200b"
+        value = value if value.strip() else "\u200b"
+        if len(name) > 256 or len(value) > 1024:
             raise ValueError("Every field needs a name (1-256) and value (1-1024).")
         count += len(name) + len(value)
         clean_fields.append((name, value, entry.get("inline") is True))
