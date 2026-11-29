@@ -55,8 +55,8 @@
 #sb-editor .sb-fields-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:9px}
 #sb-editor .sb-field-preview{grid-column:span 3;min-width:0}
 #sb-editor .sb-field-preview.inline{grid-column:span 1}
-#sb-editor .sb-field-preview strong{display:block;color:#f4f4f5;font-size:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}
-#sb-editor .sb-field-preview span{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem}
+#sb-editor .sb-field-preview > strong{display:block;color:#f4f4f5;font-size:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}
+#sb-editor .sb-field-preview > span{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem}
 #sb-editor .sb-footer{display:flex;gap:6px;align-items:center;margin-top:11px;font-size:.72rem;color:#bec1ca}
 #sb-editor .sb-footer .sb-icon{width:18px;height:18px}
 #sb-editor .sb-empty{font-style:italic;color:#a5a9b2;font-size:.78rem}
@@ -115,6 +115,29 @@
 #sb-editor .sb-embed-panel>summary{font-size:.9rem;text-transform:none;padding:8px;overflow-wrap:anywhere}
 #sb-editor .sb-nested-editor{display:grid;gap:6px}
 #sb-editor .sb-format button{font-size:.72rem;padding:3px 6px}
+#sb-editor .sb-columns{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+#sb-editor .sb-panel{padding:12px}
+#sb-editor .sb-editor-form form{gap:5px}
+#sb-editor .sb-section{background:transparent;border-radius:3px;padding:0 6px}
+#sb-editor .sb-section summary{padding:6px 0;text-transform:none;letter-spacing:0;font-size:.82rem}
+#sb-editor .sb-section .mb-3{padding-bottom:6px}
+#sb-editor .sb-editor-form form .form-group-label{margin-bottom:2px;font-size:.72rem}
+#sb-editor .sb-editor-form form input:not([type="hidden"]):not([type="submit"]),#sb-editor .sb-editor-form form textarea,#sb-editor .sb-editor-form form select{padding:5px 7px!important;border-radius:4px!important;background:#303136!important}
+#sb-editor .sb-editor-form form textarea{min-height:90px}
+#sb-editor .sb-field-row textarea{min-height:100px}
+#sb-editor .sb-embed-panels{gap:5px;padding:4px 0}
+#sb-editor .sb-embed-panel{position:relative;padding:4px 8px;border-radius:4px;border-left:3px solid #5865f2;background:#303136}
+#sb-editor .sb-embed-panel>summary{padding:5px 110px 5px 0}
+#sb-editor .sb-embed-panel>.sb-format{position:absolute;right:6px;top:3px;margin:0}
+#sb-editor .sb-embed-panel>.sb-format button{padding:1px 5px}
+#sb-editor .sb-nested-editor{gap:0}
+#sb-editor .sb-nested-editor>.sb-section{border-top:1px solid var(--sb-line)}
+#sb-editor #sb-fields-editor{border:0;padding:0}
+#sb-editor .sb-field-row{margin:4px 0;padding:5px 8px;border-radius:3px}
+#sb-editor .sb-field-row summary{padding:4px 0}
+#sb-editor .sb-format{margin:3px 0}
+#sb-editor input[type="color"]{height:28px;max-width:56px;padding:2px!important}
+@media(max-width:850px){ #sb-editor .sb-columns{grid-template-columns:1fr}}
 </style>
 
 <div id="sb-editor" data-channels="SB_CHANNEL_DATA_PLACEHOLDER">
@@ -263,12 +286,10 @@
     ["Sender", ["sender_mode","webhook_name","webhook_avatar"], true],
     ["Message content", ["content"], true],
     ["Author", ["author","author_url","author_icon"], false],
-    ["Title", ["title","url"], true],
-    ["Description", ["description"], true],
+    ["Body", ["title","url","colour","description"], true],
     ["Fields", ["fields_json"], true],
-    ["Media", ["thumbnail","image"], false],
-    ["Footer and timestamp", ["footer","footer_icon","timestamp","custom_timestamp"], false],
-    ["Embed colour", ["colour"], false]
+    ["Images", ["image","thumbnail"], false],
+    ["Footer", ["footer","footer_icon","timestamp","custom_timestamp"], false]
   ];
   groups.forEach(function(group) {
     var section = document.createElement("details");
@@ -291,7 +312,7 @@
   var embedSections=Array.from(form.querySelectorAll("details.sb-section")).filter(function(n){return n===firstEmbedSection || Boolean(firstEmbedSection.compareDocumentPosition(n)&4);});
   var sharedEditor=document.createElement("div"); sharedEditor.className="sb-nested-editor"; embedSections.forEach(function(n){sharedEditor.appendChild(n);});
   function action(label,fn,parent) {
-    var b=document.createElement("button"); b.type="button"; b.className="sb-small-btn"; b.textContent=label; b.addEventListener("click",fn); parent.appendChild(b); return b;
+    var b=document.createElement("button"); b.type="button"; b.className="sb-small-btn"; b.textContent=label; b.title=({"⧉":"Duplicate embed","×":"Remove embed","↑":"Move embed up","↓":"Move embed down"})[label]||label; b.setAttribute("aria-label",b.title); b.addEventListener("click",fn); parent.appendChild(b); return b;
   }
   function loadEntry(index) {
     switching=true; active=index; tabs.dataset.rebuild="yes";
@@ -308,8 +329,8 @@
       var panel=document.createElement("details");panel.className="sb-embed-panel";panel.open=i===active;
       var summary=document.createElement("summary");summary.textContent="Embed "+(i+1)+(e.values.title?" — "+e.values.title.slice(0,60):"");panel.appendChild(summary);
       var buttons=document.createElement("div");buttons.className="sb-format";panel.appendChild(buttons);
-      action("Duplicate",function(){capture();if(entries.length<10){entries.splice(i+1,0,JSON.parse(JSON.stringify(entries[i])));loadEntry(i+1);}},buttons).disabled=entries.length>=10;
-      action("Remove",function(){capture();if(entries.length>1){entries.splice(i,1);loadEntry(Math.min(i,entries.length-1));}},buttons).disabled=entries.length<=1;
+      action("⧉",function(){capture();if(entries.length<10){entries.splice(i+1,0,JSON.parse(JSON.stringify(entries[i])));loadEntry(i+1);}},buttons).disabled=entries.length>=10;
+      action("×",function(){capture();if(entries.length>1){entries.splice(i,1);loadEntry(Math.min(i,entries.length-1));}},buttons).disabled=entries.length<=1;
       function reorder(delta){capture();var target=i+delta;if(target<0||target>=entries.length)return;var entry=entries.splice(i,1)[0];entries.splice(target,0,entry);loadEntry(target);}
       action("↑",function(){reorder(-1);},buttons).disabled=i===0;
       action("↓",function(){reorder(1);},buttons).disabled=i===entries.length-1;
@@ -453,7 +474,8 @@
       opts.appendChild(check);
       var remove = document.createElement("button"); remove.type = "button"; remove.className = "sb-small-btn"; remove.textContent = "Remove";
       remove.addEventListener("click", function () { fields.splice(index, 1); renderFieldInputs(); syncFields(); });
-      opts.appendChild(remove); row.appendChild(opts); list.appendChild(row);
+      var duplicate=document.createElement("button"); duplicate.type="button"; duplicate.className="sb-small-btn"; duplicate.textContent="⧉"; duplicate.title="Duplicate field"; duplicate.setAttribute("aria-label","Duplicate field"); duplicate.disabled=fields.length>=25; duplicate.addEventListener("click",function(){if(fields.length<25){fields.splice(index+1,0,JSON.parse(JSON.stringify(item)));renderFieldInputs();syncFields();}});
+      opts.appendChild(duplicate); opts.appendChild(remove); row.appendChild(opts); list.appendChild(row);
     });
     put("sb-field-total", fields.length + "/25");
     addButton.disabled = fields.length >= 25;
