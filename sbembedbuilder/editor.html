@@ -99,9 +99,17 @@
 #sb-editor .sb-discord pre{white-space:pre-wrap;background:#202225;padding:8px}
 #sb-editor .sb-discord code{background:#202225;color:inherit}
 #sb-editor .sb-discord a{color:#63aaff}
+#sb-editor .sb-discord .sb-md-heading{display:block;font-weight:700;line-height:1.25;margin:6px 0}
+#sb-editor .sb-discord h1.sb-md-heading{font-size:1.5em}
+#sb-editor .sb-discord h2.sb-md-heading{font-size:1.25em}
+#sb-editor .sb-discord h3.sb-md-heading{font-size:1em}
+#sb-editor .sb-discord ul,#sb-editor .sb-discord ol{margin:0;padding-left:1.5em;white-space:normal}
+#sb-editor .sb-discord li{white-space:pre-wrap}
+#sb-editor .sb-mention{display:inline;background:rgba(88,101,242,.3);color:#c9cdfb;border-radius:3px;padding:0 2px;font-weight:500}
+#sb-editor .sb-discord blockquote{border-left:4px solid #80848e;margin:4px 0;padding-left:10px}
 </style>
 
-<div id="sb-editor">
+<div id="sb-editor" data-channels="SB_CHANNEL_DATA_PLACEHOLDER">
   <header class="sb-heading">
     <div><h2>Embed Builder</h2><p class="sb-subtitle">Create, preview and publish a Discord embed to your server.</p></div>
     <span class="sb-label">SacBot · development preview</span>
@@ -241,16 +249,54 @@
     if (submitZone) form.insertBefore(section, submitZone); else form.appendChild(section);
   });
 
+  var channelNames = {};
+  try { channelNames = JSON.parse(root.dataset.channels); } catch (_) {}
   function markdown(node, raw, depth) {
+    node.replaceChildren();
+    var lines = raw.split("\n"), list = null, fenced = false, code = [];
+    lines.forEach(function(line,index) {
+      if (/^\s*\x60\x60\x60/.test(line)) {
+        list=null;
+        if (fenced) { var pre=document.createElement("pre"); pre.textContent=code.join("\n"); node.appendChild(pre); code=[]; }
+        fenced=!fenced; return;
+      }
+      if (fenced) { code.push(line); return; }
+      var heading = /^(#{1,3})\s+(.+)$/.exec(line);
+      var bullet = /^(\s*)([-*]|\d+\.)\s+(.+)$/.exec(line);
+      var quote = /^>\s+(.+)$/.exec(line);
+      if (bullet) {
+        var type = /\d/.test(bullet[2]) ? "ol" : "ul";
+        if (!list || list.tagName.toLowerCase()!==type) {
+          list=document.createElement(type);
+          if(type==="ol") list.start=parseInt(bullet[2],10);
+          node.appendChild(list);
+        }
+        var li=document.createElement("li"); li.style.marginLeft=Math.min(bullet[1].length,8)*0.5+"em";
+        inlineMarkdown(li,bullet[3]); list.appendChild(li); return;
+      }
+      list=null;
+      var el=document.createElement(heading ? "h"+heading[1].length : quote ? "blockquote" : "div");
+      if(heading) el.className="sb-md-heading";
+      inlineMarkdown(el,heading ? heading[2] : quote ? quote[1] : line);
+      if(!line) el.appendChild(document.createElement("br"));
+      node.appendChild(el);
+    });
+    if(fenced) { var pre=document.createElement("pre"); pre.textContent=code.join("\n"); node.appendChild(pre); }
+  }
+  function inlineMarkdown(node, raw, depth) {
     node.replaceChildren();
     depth = depth || 0;
     if (depth > 8) { node.textContent = raw; return; }
-    var pattern = /(\x60\x60\x60[\s\S]*?\x60\x60\x60|\x60[^\x60\n]+\x60|\*\*\*[\s\S]+?\*\*\*|\*\*[\s\S]+?\*\*|__[\s\S]+?__|~~[\s\S]+?~~|\|\|[\s\S]+?\|\||\*[^*\n]+\*|_[^_\n]+_|\[[^\]\n]+\]\(https:\/\/[^\s)]+\))/g;
+    var pattern = /(<#\d{17,20}>|\x60\x60\x60[\s\S]*?\x60\x60\x60|\x60[^\x60\n]+\x60|\*\*\*[\s\S]+?\*\*\*|\*\*[\s\S]+?\*\*|__[\s\S]+?__|~~[\s\S]+?~~|\|\|[\s\S]+?\|\||\*[^*\n]+\*|_[^_\n]+_|\[[^\]\n]+\]\(https:\/\/[^\s)]+\))/g;
     var last = 0, m;
     while ((m = pattern.exec(raw))) {
       node.appendChild(document.createTextNode(raw.slice(last,m.index)));
       var t = m[0], el, inner, n = 2;
-      if (t.startsWith("\x60\x60\x60")) {
+      if (t.startsWith("<#")) {
+        el=document.createElement("span"); el.className="sb-mention";
+        var id=t.slice(2,-1);
+        el.textContent="#"+(Object.prototype.hasOwnProperty.call(channelNames,id)?channelNames[id]:"unknown-channel");
+      } else if (t.startsWith("\x60\x60\x60")) {
         el = document.createElement("pre"); el.textContent = t.slice(3,-3).replace(/^\w+\n/,"");
       } else if (t.startsWith("\x60")) {
         el = document.createElement("code"); el.textContent = t.slice(1,-1);
@@ -266,7 +312,7 @@
         else if (t.startsWith("~~")) el=document.createElement("s");
         else if (t.startsWith("||")) { el=document.createElement("span"); el.className="sb-spoiler"; el.tabIndex=0; }
         else { el=document.createElement("em"); n=1; }
-        markdown(inner || el,t.slice(n,-n),depth+1);
+        inlineMarkdown(inner || el,t.slice(n,-n),depth+1);
       }
       node.appendChild(el); last=pattern.lastIndex;
     }
