@@ -1,6 +1,8 @@
 """Administrator-only HTML channel history export."""
 import asyncio
 import html
+import re
+from typing import Optional
 import tempfile
 from urllib.parse import urlsplit
 
@@ -69,9 +71,13 @@ class ChannelExport(commands.Cog, name="sb-channelexport"):
     @channel_export.command(name="export")
     @commands.guild_only()
     @commands.admin_or_permissions(administrator=True)
-    async def export(self, ctx, source: discord.TextChannel, output: discord.TextChannel):
+    async def export(self, ctx, source: discord.TextChannel, output: Optional[discord.TextChannel] = None):
         """Export all accessible messages from source and upload to output."""
         guild = ctx.guild
+        if output is None:
+            output = ctx.channel
+        if not isinstance(output, discord.TextChannel):
+            return await ctx.send("Choose a text channel as the output.", ephemeral=True)
         if source.guild.id != guild.id or output.guild.id != guild.id:
             return await ctx.send("Both channels must belong to this server.", ephemeral=True)
         if not ctx.author.guild_permissions.administrator:
@@ -108,7 +114,8 @@ class ChannelExport(commands.Cog, name="sb-channelexport"):
                             return await ctx.send("Export exceeds Discord's upload limit. No partial export was uploaded.", ephemeral=True)
                     write(f'<p>Total messages: {count}</p></body></html>')
                     archive.seek(0)
-                    await output.send(file=discord.File(archive, filename=f"channel-{source.id}.html"), allowed_mentions=discord.AllowedMentions.none())
+                    safe_name = re.sub(r"[^\w-]", "_", source.name)[:100]
+                    await output.send(file=discord.File(archive, filename=f"channel-{safe_name}-{source.id}.html"), allowed_mentions=discord.AllowedMentions.none())
                 await ctx.send(f"Exported {count} messages to {output.mention}.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             except discord.HTTPException:
                 await ctx.send("Export failed: Discord rejected history access or the upload.", ephemeral=True)
