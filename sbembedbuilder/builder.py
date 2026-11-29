@@ -4,6 +4,7 @@ from pathlib import Path
 import discord
 from redbot.core import commands
 from .embeds import build_embed
+import json
 import asyncio
 import re
 
@@ -159,8 +160,13 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
             except discord.HTTPException:
                 notices.append({"message": "Discord rejected the message. Check URLs and permissions.", "category": "danger"})
 
+        visible_channels = {str(c.id): c.name for c in guild.channels if c.permissions_for(member).view_channel}
+        channel_json = json.dumps(visible_channels, ensure_ascii=True).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+        # Insert data after template rendering via a safe JSON string literal in an HTML attribute.
+        from html import escape
+        source = EDITOR.read_text(encoding="utf-8").replace("SB_CHANNEL_DATA_PLACEHOLDER", escape(channel_json, quote=True).replace("{", "&#123;").replace("}", "&#125;"))
         return {
             "status": 0,
             "notifications": notices,
-            "web_content": {"source": EDITOR.read_text(encoding="utf-8"), "form": form, "fullscreen": True},
+            "web_content": {"source": source, "form": form, "fullscreen": True},
         }
