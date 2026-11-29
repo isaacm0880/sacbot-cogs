@@ -4,6 +4,8 @@ from pathlib import Path
 import discord
 from redbot.core import commands
 from .embeds import build_embed
+import asyncio
+import re
 
 EDITOR = Path(__file__).with_name("editor.html")
 
@@ -20,6 +22,7 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
 
     def __init__(self, bot):
         self.bot = bot
+        self.webhook_lock = asyncio.Lock()
 
     @commands.Cog.listener()
     async def on_dashboard_cog_add(self, dashboard_cog):
@@ -56,6 +59,9 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                 choices=[(str(channel.id), "#" + channel.name) for channel in channels],
                 validators=[wtforms.validators.DataRequired()],
             )
+            sender_mode = wtforms.SelectField("Sender", choices=[("bot", "Bot"), ("webhook", "Webhook")], default="bot")
+            webhook_name = wtforms.StringField("Webhook display name (optional)", validators=[wtforms.validators.Length(max=80)])
+            webhook_avatar = wtforms.StringField("Webhook avatar URL (HTTPS, optional)", validators=[wtforms.validators.Length(max=2048)])
             content = wtforms.TextAreaField("Message content (optional)", validators=[wtforms.validators.Length(max=2000)])
             title = wtforms.StringField("Title")
             description = wtforms.TextAreaField("Description")
@@ -114,7 +120,35 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                     fields_json=form.fields_json.data or "[]",
                 ) if has_embed else None
                 # Channel and member permissions are evaluated for each request.
-                await channel.send(content=message_content or None, embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                payload = dict(content=message_content or None, allowed_mentions=discord.AllowedMentions.none())
+                if embed is not None:
+                    payload["embed"] = embed
+                if form.sender_mode.data == "webhook":
+                    if not channel.permissions_for(member).manage_webhooks:
+                        raise ValueError("You need Manage Webhooks in the destination channel.")
+                    if not channel.permissions_for(guild.me).manage_webhooks:
+                        raise ValueError("The bot needs Manage Webhooks in the destination channel.")
+                    name = (form.webhook_name.data or "").strip()
+                    avatar = (form.webhook_avatar.data or "").strip()
+                    if name and (len(name) > 80 or re.search(r"discord|clyde", name, re.I)):
+                        raise ValueError("Choose a webhook name of up to 80 characters without reserved names.")
+                    if avatar:
+                        from urllib.parse import urlsplit
+                        parsed = urlsplit(avatar)
+                        if len(avatar) > 2048 or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or any(c.isspace() for c in avatar):
+                            raise ValueError("Enter a valid HTTPS avatar URL.")
+                    async with self.webhook_lock:
+                        hooks = await channel.webhooks()
+                        hook = next((h for h in hooks if h.type == discord.WebhookType.incoming and h.name == "SacBot EmbedBuilder" and h.user and h.user.id == self.bot.user.id and h.token), None)
+                        if hook is None:
+                            hook = await channel.create_webhook(name="SacBot EmbedBuilder", reason="EmbedBuilder posting")
+                    if name:
+                        payload["username"] = name
+                    if avatar:
+                        payload["avatar_url"] = avatar
+                    await hook.send(**payload, wait=True)
+                else:
+                    await channel.send(**payload)
                 return {
                     "status": 0,
                     "notifications": [{"message": "Message posted successfully.", "category": "success"}],
