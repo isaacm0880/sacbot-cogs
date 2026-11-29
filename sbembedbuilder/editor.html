@@ -109,9 +109,9 @@
       <div class="sb-preview-meta"><strong>Live Discord preview</strong><span class="sb-counter" id="sb-char-total">0 / 6000</span></div>
       <div class="sb-discord">
         <div class="sb-message">
-          <div class="sb-avatar">S</div>
+          <div class="sb-avatar" style="overflow:hidden"><span id="sb-sender-initial">S</span><img id="sb-sender-avatar" alt="" style="width:40px;height:40px;object-fit:cover" hidden></div>
           <div class="sb-message-body">
-            <div class="sb-sender"><strong>SacBot</strong><span class="sb-app">APP</span><span class="sb-post-time">Today</span></div>
+            <div class="sb-sender"><strong id="sb-sender-name">SacBot</strong><span class="sb-app">APP</span><span class="sb-post-time">Today</span></div>
             <div id="sb-preview-content" style="white-space:pre-wrap;margin-bottom:9px" hidden></div>
             <div class="sb-embed" id="sb-preview-embed">
               <div class="sb-embed-grid"><div class="sb-embed-main">
@@ -185,6 +185,7 @@
 
   // Group the existing WTForms controls without changing names or CSRF handling.
   var groups = [
+    ["Sender", ["sender_mode","webhook_name","webhook_avatar"], true],
     ["Message content", ["content"], true],
     ["Author", ["author","author_url","author_icon"], false],
     ["Title", ["title","url"], true],
@@ -264,6 +265,18 @@
     });
   }
   function updatePreview() {
+    var webhook = value("sender_mode") === "webhook";
+    ["webhook_name","webhook_avatar"].forEach(function(id) {
+      var control = by(id);
+      var wrapper = control && control.closest(".mb-3");
+      if (wrapper) wrapper.hidden = !webhook;
+    });
+    var sender = webhook ? value("webhook_name") || "SacBot EmbedBuilder" : "SacBot";
+    var avatar = webhook ? value("webhook_avatar") : "";
+    put("sb-sender-name", sender);
+    put("sb-sender-initial", sender.charAt(0).toUpperCase());
+    previewImg("sb-sender-avatar", avatar);
+    show("sb-sender-initial", !safeUrl(avatar));
     put("sb-preview-content", value("content"));
     show("sb-preview-content", Boolean(value("content")));
     var colour = value("colour");
