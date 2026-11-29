@@ -187,6 +187,28 @@
     var old = JSON.parse(jsonInput.value || "[]");
     if (Array.isArray(old)) fields = old.slice(0, 25);
   } catch (_) {}
+  var draftKey = "sb-embedbuilder:v1:" + location.pathname + ":" + location.search;
+  var draftIds = ["channel","sender_mode","webhook_name","webhook_avatar","content","title","description","url","colour","author","author_url","author_icon","thumbnail","image","footer","footer_icon","timestamp","custom_timestamp"];
+  function saveDraft() {
+    try {
+      var draft = {fields: fields, values: {}};
+      draftIds.forEach(function(id){var el=by(id); if(el) draft.values[id]=el.value;});
+      localStorage.setItem(draftKey, JSON.stringify(draft));
+    } catch (_) {}
+  }
+  try {
+    var draft = JSON.parse(localStorage.getItem(draftKey) || "null");
+    if (draft && draft.values && !form.querySelector(".is-invalid")) {
+      draftIds.forEach(function(id){
+        var el=by(id), saved=draft.values[id];
+        if(el && typeof saved==="string" && (el.tagName!=="SELECT" || Array.from(el.options).some(function(o){return o.value===saved;}))) {
+          el.value=saved;
+          el.dispatchEvent(new Event("change",{bubbles:true}));
+        }
+      });
+      if(Array.isArray(draft.fields)) fields=draft.fields.slice(0,25).filter(function(f){return f && typeof f.name==="string" && typeof f.value==="string";});
+    }
+  } catch (_) {}
   var editor = by("sb-fields-editor");
   var submitZone = form.querySelector(".text-center");
   if (submitZone) form.insertBefore(editor, submitZone);
@@ -300,6 +322,7 @@
   function syncFields() {
     jsonInput.value = JSON.stringify(fields);
     updatePreview();
+    saveDraft();
   }
   addButton.addEventListener("click", function () {
     if (fields.length >= 25) return;
@@ -318,9 +341,11 @@
     picker.addEventListener("input", function () {
       colourText.value = picker.value; colourText.dispatchEvent(new Event("input", {bubbles: true}));
     });
-    colourText.addEventListener("blur", function () { if (/^[0-9a-fA-F]{6}$/.test(colourText.value.trim())) { colourText.value = "#" + colourText.value.trim(); updatePreview(); } });
+    colourText.addEventListener("blur", function () { if (/^[0-9a-fA-F]{6}$/.test(colourText.value.trim())) { colourText.value = "#" + colourText.value.trim(); picker.value = colourText.value; updatePreview(); saveDraft(); } });
     colourText.addEventListener("input", function () {
-      if (/^#[0-9a-fA-F]{6}$/.test(colourText.value)) picker.value = colourText.value;
+      var normalized = colourText.value.trim();
+      if (/^[0-9a-fA-F]{6}$/.test(normalized)) normalized = "#" + normalized;
+      if (/^#[0-9a-fA-F]{6}$/.test(normalized)) picker.value = normalized;
     });
   }
   function updatePreview() {
@@ -438,9 +463,12 @@
   });
   by("sb-reset").addEventListener("click", function () {
     form.reset(); fields = []; renderFieldInputs(); syncFields();
+    if (colourText) colourText.dispatchEvent(new Event("input",{bubbles:true}));
+    try { localStorage.removeItem(draftKey); } catch (_) {}
   });
-  form.addEventListener("input", updatePreview);
-  form.addEventListener("change", updatePreview);
+  form.addEventListener("input", function(){updatePreview();saveDraft();});
+  form.addEventListener("change", function(){updatePreview();saveDraft();});
+  form.addEventListener("submit", saveDraft);
   renderFieldInputs();
   syncFields();
 }());
