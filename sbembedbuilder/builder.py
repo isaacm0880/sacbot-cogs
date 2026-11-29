@@ -85,6 +85,7 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
             )
             custom_timestamp = wtforms.StringField("Custom timestamp (ISO 8601, including timezone)")
             fields_json = wtforms.HiddenField(default="[]")
+            embeds_json = wtforms.HiddenField(default="")
             submit = wtforms.SubmitField("Post message")
 
         form = BuilderForm()
@@ -103,7 +104,7 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                     raise ValueError("Enter a custom timestamp with a timezone.")
                 message_content = form.content.data or ""
                 has_embed = any((form.title.data, form.description.data, form.author.data, form.footer.data, form.thumbnail.data, form.image.data, form.url.data, form.author_url.data, form.author_icon.data, form.footer_icon.data, stamp, (form.fields_json.data or "[]") != "[]"))
-                if not message_content.strip() and not has_embed:
+                if not message_content.strip() and not has_embed and not form.embeds_json.data:
                     raise ValueError("Enter message content or an embed.")
                 embed = build_embed(
                     title=form.title.data or "",
@@ -119,11 +120,28 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                     image=form.image.data or "",
                     footer_icon=form.footer_icon.data or "",
                     fields_json=form.fields_json.data or "[]",
-                ) if has_embed else None
+                ) if has_embed and not form.embeds_json.data else None
+                embeds = [embed] if embed is not None else []
+                if form.embeds_json.data:
+                    try:
+                        entries = json.loads(form.embeds_json.data)
+                    except (ValueError, TypeError):
+                        raise ValueError("Invalid multiple embed data.") from None
+                    if not isinstance(entries, list) or len(entries) > 10:
+                        raise ValueError("A message can contain at most 10 embeds.")
+                    allowed = {"title", "description", "colour", "timestamp", "footer", "url", "author", "author_url", "author_icon", "thumbnail", "image", "footer_icon", "fields_json"}
+                    for entry in entries:
+                        if not isinstance(entry, dict) or not set(entry) <= allowed or not all(isinstance(v, str) for v in entry.values()):
+                            raise ValueError("Invalid embed properties.")
+                        embeds.append(build_embed(**entry))
+                    if sum(len(e) for e in embeds) > 6000:
+                        raise ValueError("All embeds combined must fit within 6000 characters.")
+                    if not embeds and not message_content.strip():
+                        raise ValueError("Enter message content or an embed.")
                 # Channel and member permissions are evaluated for each request.
                 payload = dict(content=message_content or None, allowed_mentions=discord.AllowedMentions.none())
-                if embed is not None:
-                    payload["embed"] = embed
+                if embeds:
+                    payload["embeds"] = embeds
                 if form.sender_mode.data == "webhook":
                     if not channel.permissions_for(member).manage_webhooks:
                         raise ValueError("You need Manage Webhooks in the destination channel.")
