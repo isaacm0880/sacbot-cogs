@@ -107,6 +107,9 @@
 #sb-editor .sb-discord li{white-space:pre-wrap}
 #sb-editor .sb-mention{display:inline;background:rgba(88,101,242,.3);color:#c9cdfb;border-radius:3px;padding:0 2px;font-weight:500}
 #sb-editor .sb-discord blockquote{border-left:4px solid #80848e;margin:4px 0;padding-left:10px}
+#sb-editor .sb-field-row summary{cursor:pointer;padding:8px 0;text-transform:none;overflow-wrap:anywhere}
+#sb-editor .sb-field-row[open] summary{margin-bottom:8px;border-bottom:1px solid var(--sb-line)}
+#sb-editor .sb-embed + .sb-embed{margin-top:8px}
 </style>
 
 <div id="sb-editor" data-channels="SB_CHANNEL_DATA_PLACEHOLDER">
@@ -231,8 +234,7 @@
     ["Title", ["title","url"], true],
     ["Description", ["description"], true],
     ["Fields", ["fields_json"], true],
-    ["Thumbnail", ["thumbnail"], false],
-    ["Image", ["image"], false],
+    ["Media", ["thumbnail","image"], false],
     ["Footer and timestamp", ["footer","footer_icon","timestamp","custom_timestamp"], false],
     ["Embed colour", ["colour"], false]
   ];
@@ -344,12 +346,18 @@
     toolbar(input);
     return label;
   }
+  var collapsedFields = new WeakSet();
   function renderFieldInputs() {
     list.replaceChildren();
     fields.forEach(function (item, index) {
-      var row = document.createElement("div"); row.className = "sb-field-row";
+      var row = document.createElement("details"); row.className = "sb-field-row";
+      row.open = !collapsedFields.has(item);
+      var summary = document.createElement("summary");
+      summary.textContent = "Field " + (index+1) + (item.name ? " — " + item.name.slice(0,60) : "");
+      row.appendChild(summary);
+      row.addEventListener("toggle",function(){if(row.open) collapsedFields.delete(item); else collapsedFields.add(item);});
       var grid = document.createElement("div"); grid.className = "sb-field-grid";
-      grid.appendChild(makeControl("Field name", "input", item.name || "", function (v) { item.name = v; }));
+      grid.appendChild(makeControl("Field name", "input", item.name || "", function (v) { item.name = v; summary.textContent = "Field " + (index+1) + (v ? " — " + v.slice(0,60) : ""); }));
       grid.appendChild(makeControl("Field value", "textarea", item.value || "", function (v) { item.value = v; }));
       row.appendChild(grid);
       var opts = document.createElement("div"); opts.className = "sb-field-options";
