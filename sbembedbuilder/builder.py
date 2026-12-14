@@ -149,9 +149,14 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                     if not name or len(name) > 100:
                         raise ValueError("Enter a Quick Reply template name.")
                     raw = json.dumps({"content": message_content, "embeds": [e.to_dict() for e in embeds]})
-                    async with quickreply.config.guild(guild).templates() as templates:
+                    if int(guild_id) != guild.id:
+                        raise ValueError("Dashboard server mismatch.")
+                    storage = quickreply.config.guild_from_id(int(guild_id)).templates
+                    async with storage() as templates:
                         templates[name] = raw
-                    return {"status": 0, "notifications": [{"message": "Quick Reply template saved.", "category": "success"}], "redirect_url": kwargs["request_url"]}
+                    if (await storage()).get(name) != raw:
+                        raise ValueError("Template storage verification failed.")
+                    return {"status": 0, "notifications": [{"message": f"Quick Reply template saved to server {guild.id}: {name}", "category": "success"}], "redirect_url": kwargs["request_url"]}
                 # Channel and member permissions are evaluated for each request.
                 payload = dict(content=message_content or None, allowed_mentions=discord.AllowedMentions.none())
                 if embeds:
