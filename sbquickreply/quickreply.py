@@ -75,7 +75,7 @@ class ReplyView(discord.ui.View):
         await interaction.response.defer(ephemeral=True)
         if not await self.cog.allowed(interaction):
             return await interaction.followup.send("Permission denied.", ephemeral=True)
-        templates = await self.cog.config.guild(interaction.guild).templates()
+        templates = await self.cog.available_templates(interaction.guild)
         if self.selected not in templates:
             return await interaction.followup.send("Template no longer exists.", ephemeral=True)
         try:
@@ -125,6 +125,7 @@ class QuickReply(commands.Cog, name="sb-quickreply"):
         self.bot = bot
         self.config = Config.get_conf(self, identifier=824196031719, force_registration=True)
         self.config.register_guild(templates={}, roles=[])
+        self.config.register_global(global_templates={})
         self.menu = app_commands.ContextMenu(name="Quick Reply", callback=self.quick_reply)
 
     @commands.Cog.listener()
@@ -194,6 +195,11 @@ payload.value=Object.prototype.hasOwnProperty.call(templates,select.value)?templ
     def cog_unload(self):
         self.bot.tree.remove_command(self.menu.name, type=self.menu.type)
 
+    async def available_templates(self, guild):
+        templates = await self.config.global_templates()
+        templates.update(await self.config.guild(guild).templates())
+        return templates
+
     async def allowed(self, interaction):
         if not interaction.guild or not isinstance(interaction.user, discord.Member):
             return False
@@ -203,7 +209,7 @@ payload.value=Object.prototype.hasOwnProperty.call(templates,select.value)?templ
     async def quick_reply(self, interaction: discord.Interaction, message: discord.Message):
         if not await self.allowed(interaction):
             return await interaction.response.send_message("You are not authorised.", ephemeral=True)
-        templates = await self.config.guild(interaction.guild).templates()
+        templates = await self.available_templates(interaction.guild)
         if not templates:
             return await interaction.response.send_message("No saved responses configured.", ephemeral=True)
         await interaction.response.send_message("Choose a saved response.", view=ReplyView(self, interaction, message, templates), ephemeral=True)
@@ -235,6 +241,24 @@ payload.value=Object.prototype.hasOwnProperty.call(templates,select.value)?templ
             templates[name] = payload
         await ctx.send("Template saved.")
 
+    @settings.command(name="globalize")
+    @commands.is_owner()
+    async def globalize(self, ctx, *, name: str):
+        """Copy a local template into the global library."""
+        local = await self.config.guild(ctx.guild).templates()
+        if name not in local:
+            return await ctx.send("Local template not found.")
+        async with self.config.global_templates() as templates:
+            templates[name] = local[name]
+        await ctx.send("Global template saved.")
+
+    @settings.command(name="globalremove")
+    @commands.is_owner()
+    async def globalremove(self, ctx, *, name: str):
+        async with self.config.global_templates() as templates:
+            templates.pop(name, None)
+        await ctx.send("Global template removed.")
+
     @settings.command(name="remove")
     async def remove(self, ctx, *, name: str):
         async with self.config.guild(ctx.guild).templates() as templates:
@@ -243,7 +267,7 @@ payload.value=Object.prototype.hasOwnProperty.call(templates,select.value)?templ
 
     @settings.command(name="list")
     async def list_templates(self, ctx):
-        templates = await self.config.guild(ctx.guild).templates()
+        templates = await self.available_templates(ctx.guild)
         for page in pagify("\n".join(sorted(templates)) or "No templates."):
             await ctx.send(page, allowed_mentions=discord.AllowedMentions.none())
 
