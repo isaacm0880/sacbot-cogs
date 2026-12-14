@@ -57,8 +57,7 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
         class BuilderForm(kwargs["Form"]):
             channel = wtforms.SelectField(
                 "Destination channel",
-                choices=[(str(channel.id), "#" + channel.name) for channel in channels],
-                validators=[wtforms.validators.DataRequired()],
+                choices=[("", "Select a channel")] + [(str(channel.id), "#" + channel.name) for channel in channels],
             )
             sender_mode = wtforms.SelectField("Sender", choices=[("bot", "Bot"), ("webhook", "Webhook")], default="bot")
             webhook_name = wtforms.StringField("Webhook display name (optional)", validators=[wtforms.validators.Length(max=80)])
@@ -86,6 +85,8 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
             custom_timestamp = wtforms.StringField("Custom timestamp (ISO 8601, including timezone)")
             fields_json = wtforms.HiddenField(default="[]")
             embeds_json = wtforms.HiddenField(default="")
+            quickreply_name = wtforms.StringField("Quick Reply template name", validators=[wtforms.validators.Length(max=100)])
+            save_quickreply = wtforms.SubmitField("Save as Quick Reply template")
             submit = wtforms.SubmitField("Post message")
 
         form = BuilderForm()
@@ -93,7 +94,7 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
         if form.validate_on_submit():
             try:
                 channel = next((c for c in channels if str(c.id) == form.channel.data), None)
-                if channel is None:
+                if channel is None and not form.save_quickreply.data:
                     raise ValueError("Select a channel you can post to.")
                 stamp = (
                     form.custom_timestamp.data
@@ -138,6 +139,19 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                         raise ValueError("All embeds combined must fit within 6000 characters.")
                     if not embeds and not message_content.strip():
                         raise ValueError("Enter message content or an embed.")
+                if form.save_quickreply.data:
+                    if not member.guild_permissions.manage_guild:
+                        raise ValueError("Manage Server is required to save templates.")
+                    quickreply = self.bot.get_cog("sb-quickreply")
+                    if quickreply is None:
+                        raise ValueError("Load sbquickreply first.")
+                    name = (form.quickreply_name.data or "").strip()
+                    if not name or len(name) > 100:
+                        raise ValueError("Enter a Quick Reply template name.")
+                    raw = json.dumps({"content": message_content, "embeds": [e.to_dict() for e in embeds]})
+                    async with quickreply.config.guild(guild).templates() as templates:
+                        templates[name] = raw
+                    return {"status": 0, "notifications": [{"message": "Quick Reply template saved.", "category": "success"}], "redirect_url": kwargs["request_url"]}
                 # Channel and member permissions are evaluated for each request.
                 payload = dict(content=message_content or None, allowed_mentions=discord.AllowedMentions.none())
                 if embeds:
