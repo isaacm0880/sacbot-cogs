@@ -1,0 +1,14 @@
+{
+  "name": "sb-quickreply",
+  "author": [
+    "isaacm0880"
+  ],
+  "description": "Staff quick replies from message context menus.",
+  "short": "Saved staff responses",
+  "min_bot_version": "3.5.24",
+  "requirements": [],
+  "tags": [
+    "moderation",
+    "utility"
+  ]
+}

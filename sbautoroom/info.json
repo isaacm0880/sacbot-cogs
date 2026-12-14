@@ -1,0 +1,12 @@
+{
+  "author": [
+    "isaacm0880"
+  ],
+  "name": "sb-autoroom",
+  "short": "Join-to-create temporary voice rooms.",
+  "description": "Persistent temporary voice room management.",
+  "requirements": [],
+  "type": "COG",
+  "min_bot_version": "3.5.24",
+  "end_user_data_statement": "Stores room owner IDs and channel IDs until room cleanup."
+}

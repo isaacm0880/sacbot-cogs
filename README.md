@@ -1,41 +1,34 @@
 # SacBot Cogs
 
-Custom [Red-DiscordBot](https://docs.discord.red/) cogs maintained by [isaacm0880](https://github.com/isaacm0880).
+Custom Red-DiscordBot cogs by isaacm0880. Installable module directories are valid Python identifiers, while visible cog names and commands are prefixed with `sb-`.
 
-## Available cogs
+## Development preview
 
-| Cog | Description | Command |
-| --- | --- | --- |
-| `example` | Minimal starter cog | `[p]hello` |
+| Installable cog | Dashboard / Discord display name | Command group | Status |
+| --- | --- | --- | --- |
+| `sbvoicelog` | `sb-voicelog` | `sb!sb-voicelog` | Join/leave/move logging and initial Dashboard settings page |
+| `sbexample` | `sb-example` | `sb!sb-hello` | Minimal example |
 
-## Installation
+EmbedBuilder, AutoPublish, Welcomer and AutoRoom are planned. Current development changes live in `dev/cog-foundation` and are **not** on `main`.
 
-Install the built-in Downloader cog if it is not already loaded, then add this repository and install a cog. Replace `[p]` with your bot's command prefix.
+## Install the development preview on SacBot
 
 ```text
-[p]load downloader
-[p]repo add sacbot-cogs https://github.com/isaacm0880/sacbot-cogs
-[p]cog install sacbot-cogs example
-[p]load example
-[p]hello
+sb!load downloader
+sb!repo add sacbot-dev https://github.com/isaacm0880/sacbot-cogs dev/cog-foundation
+sb!cog install sacbot-dev sbvoicelog
+sb!load sbvoicelog
+sb!sb-voicelog toggle true
 ```
 
-Use `[p]cog update` to update installed cogs after changes are pushed to this repository.
+Open the Dashboard Third Parties page, select your guild, and find `sb-voicelog`. A separate Dashboard companion cog must be installed and loaded. The page is available only to bot owners or guild members with Manage Server permission.
 
-## Developing a cog
+If `voicelog` from an older development commit is installed, unload and uninstall that module before installing `sbvoicelog`. These are separate Red installable module names.
 
-Create a new directory at the repository root with a lowercase cog name. Add `__init__.py` with an async `setup(bot)` function, a Python module defining a subclass of `commands.Cog`, and `info.json` describing the cog and how it handles end-user data. The `example/` directory is a starter template.
-
-Run the lightweight checks locally with Python 3.11 or newer:
+## Development
 
 ```bash
 python scripts/validate.py
 ```
 
-GitHub Actions runs the same checks on pushes and pull requests. These checks validate syntax and metadata, not runtime compatibility with a running Red instance.
-
-## Notes
-
-- Only install cogs from repositories you trust; Red cogs run Python code with the bot's permissions.
-- The example cog is intentionally minimal and does not require third-party Python dependencies.
-- This repository is independent of Red-DiscordBot and its maintainers.
+This validates syntax and metadata only. Runtime/dashboard testing is required before merging or releasing. See [development roadmap](docs/ROADMAP.md).

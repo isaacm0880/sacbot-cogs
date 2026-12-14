@@ -1,0 +1,14 @@
+{
+  "name": "sb-channelexport",
+  "author": [
+    "isaacm0880"
+  ],
+  "description": "Export channel history to HTML.",
+  "short": "Export channel messages to HTML.",
+  "min_bot_version": "3.5.24",
+  "requirements": [],
+  "tags": [
+    "utility",
+    "export"
+  ]
+}
