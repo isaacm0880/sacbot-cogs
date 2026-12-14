@@ -113,12 +113,80 @@ class ReplyView(discord.ui.View):
         await interaction.response.edit_message(content="Cancelled.", view=None)
 
 
+def dashboard_page(*args, **kwargs):
+    def decorate(func):
+        func.__dashboard_decorator_params__ = (args, kwargs)
+        return func
+    return decorate
+
+
 class QuickReply(commands.Cog, name="sb-quickreply"):
     def __init__(self, bot):
         self.bot = bot
         self.config = Config.get_conf(self, identifier=824196031719, force_registration=True)
         self.config.register_guild(templates={}, roles=[])
         self.menu = app_commands.ContextMenu(name="Quick Reply", callback=self.quick_reply)
+
+    @commands.Cog.listener()
+    async def on_dashboard_cog_add(self, dashboard_cog):
+        dashboard_cog.rpc.third_parties_handler.add_third_party(self)
+
+    @dashboard_page(name="templates", description="Manage Quick Reply templates.", methods=("GET", "POST"))
+    async def dashboard_templates(self, user_id: int, guild_id: int, **kwargs):
+        import wtforms
+        guild = self.bot.get_guild(int(guild_id))
+        member = guild.get_member(int(user_id)) if guild else None
+        if not member or not member.guild_permissions.manage_guild:
+            return {"status": 1, "error_code": 403, "message": "Manage Server required."}
+        config = self.config.guild(guild)
+        templates = await config.templates()
+
+        class TemplateForm(kwargs["Form"]):
+            existing = wtforms.SelectField("Existing template", choices=[("", "New template")] + [(n,n) for n in sorted(templates)])
+            name = wtforms.StringField("Template name", validators=[wtforms.validators.Length(max=100)])
+            payload = wtforms.TextAreaField("Discord message JSON", validators=[wtforms.validators.Length(max=100000)])
+            operation = wtforms.SelectField("Action", choices=[("save","Save template"),("delete","Delete selected template")])
+            submit = wtforms.SubmitField("Apply")
+
+        form = TemplateForm()
+        notices = []
+        if form.validate_on_submit():
+            try:
+                if form.operation.data == "delete":
+                    if not form.existing.data:
+                        raise ValueError("Select a template to delete.")
+                    async with config.templates() as stored:
+                        stored.pop(form.existing.data, None)
+                else:
+                    name = (form.name.data or "").strip()
+                    if not name or len(name)>100:
+                        raise ValueError("Enter a template name of 1–100 characters.")
+                    parse_payload(form.payload.data)
+                    async with config.templates() as stored:
+                        stored[name] = form.payload.data
+                return {"status": 0, "notifications": [{"message":"Templates updated.","category":"success"}], "redirect_url":kwargs["request_url"]}
+            except (ValueError, TypeError, AttributeError, KeyError):
+                notices.append({"message":"Invalid template name, selection or message JSON.","category":"danger"})
+        from html import escape
+        encoded = escape(json.dumps(templates, ensure_ascii=True), quote=True).replace("{","&#123;").replace("}","&#125;")
+        source = """<div id="sb-quickreply-data" data-templates="PLACEHOLDER"></div>
+<h3>Quick Reply templates</h3>
+<p>Select an existing response to edit, or enter a new name and Discord message JSON. Saving an existing name replaces that template.</p>
+{{ form|safe }}
+<script>
+(function(){
+var root=document.getElementById("sb-quickreply-data");
+var templates=JSON.parse(root.dataset.templates);
+var select=document.getElementById("existing"), name=document.getElementById("name"), payload=document.getElementById("payload");
+if(!select||!name||!payload)return;
+payload.rows=16;
+select.addEventListener("change",function(){
+name.value=select.value;
+payload.value=Object.prototype.hasOwnProperty.call(templates,select.value)?templates[select.value]:'{"content":""}';
+});
+})();
+</script>""".replace("PLACEHOLDER", encoded)
+        return {"status":0,"notifications":notices,"web_content":{"source":source,"form":form}}
 
     async def cog_load(self):
         self.bot.tree.add_command(self.menu)
