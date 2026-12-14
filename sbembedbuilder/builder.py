@@ -86,6 +86,7 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
             fields_json = wtforms.HiddenField(default="[]")
             embeds_json = wtforms.HiddenField(default="")
             quickreply_name = wtforms.StringField("Quick Reply template name", validators=[wtforms.validators.Length(max=100)])
+            quickreply_scope = wtforms.SelectField("Quick Reply availability", choices=([("global", "All servers")] if owner else []) + [("guild", "This server only")], default="global" if owner else "guild")
             save_quickreply = wtforms.SubmitField("Save as Quick Reply template")
             submit = wtforms.SubmitField("Post message")
 
@@ -151,12 +152,19 @@ class EmbedBuilder(commands.Cog, name="sb-embedbuilder"):
                     raw = json.dumps({"content": message_content, "embeds": [e.to_dict() for e in embeds]})
                     if int(guild_id) != guild.id:
                         raise ValueError("Dashboard server mismatch.")
-                    storage = quickreply.config.guild_from_id(int(guild_id)).templates
+                    if form.quickreply_scope.data == "global":
+                        if not owner:
+                            raise ValueError("Only the bot owner can save global templates.")
+                        storage = quickreply.config.global_templates
+                        scope_label = "all servers"
+                    else:
+                        storage = quickreply.config.guild_from_id(int(guild_id)).templates
+                        scope_label = f"server {guild.id}"
                     async with storage() as templates:
                         templates[name] = raw
                     if (await storage()).get(name) != raw:
                         raise ValueError("Template storage verification failed.")
-                    return {"status": 0, "notifications": [{"message": f"Quick Reply template saved to server {guild.id}: {name}", "category": "success"}], "redirect_url": kwargs["request_url"]}
+                    return {"status": 0, "notifications": [{"message": f"Quick Reply template saved to {scope_label}: {name}", "category": "success"}], "redirect_url": kwargs["request_url"]}
                 # Channel and member permissions are evaluated for each request.
                 payload = dict(content=message_content or None, allowed_mentions=discord.AllowedMentions.none())
                 if embeds:
